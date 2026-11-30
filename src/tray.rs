@@ -36,24 +36,14 @@ mod imp {
     use std::sync::mpsc::{Receiver, channel};
 
     use tray_icon::menu::{Menu, MenuEvent, MenuItem};
-    use tray_icon::{MouseButton, MouseButtonState, TrayIcon, TrayIconBuilder, TrayIconEvent};
+    use tray_icon::{MouseButton, MouseButtonState, TrayIconBuilder, TrayIconEvent};
 
     use super::{Labels, TrayCmd};
-    use crate::winctl;
+    use crate::{tray_art, winctl};
 
-    /// A bandeja viva. Segurar isto segura o ícone; o drop o remove.
+    /// A bandeja viva. Segurar isto segura o ícone (na thread dele, ver `tray_art`); o drop o remove.
     pub struct Tray {
-        _icon: TrayIcon,
-    }
-
-    /// Ícone da bandeja: o MESMO PNG da janela (o .exe cunha o .ico no build).
-    fn tray_icon() -> Option<tray_icon::Icon> {
-        let img = image::load_from_memory(crate::ICON_PNG).ok()?.to_rgba8();
-        let (w, h) = img.dimensions();
-        if w == 0 || h == 0 {
-            return None;
-        }
-        tray_icon::Icon::from_rgba(img.into_raw(), w, h).ok()
+        _host: tray_art::Host,
     }
 
     /// Sobe a bandeja e a thread que atende os comandos dela. Devolve o ícone
@@ -62,45 +52,36 @@ mod imp {
         let (app_tx, app_rx) = channel::<TrayCmd>();
         let (cmd_tx, cmd_rx) = channel::<TrayCmd>();
 
-        let open = MenuItem::with_id("open", labels.open.as_str(), true, None);
-        let quit = MenuItem::with_id("quit", labels.quit.as_str(), true, None);
-        let menu = Menu::new();
-        let _ = menu.append(&open);
-        let _ = menu.append(&quit);
-
-        // Ícone ausente não derruba o app: sobe o menu e segue (o X fecha de
-        // verdade quando não há bandeja).
-        let mut builder = TrayIconBuilder::new().with_menu(Box::new(menu)).with_tooltip(labels.tooltip);
-        if let Some(icon) = tray_icon() {
-            builder = builder.with_icon(icon);
-        }
-
-        let tray = match builder.build() {
-            Ok(t) => {
-                // Clique esquerdo no ícone = abrir (não alterna: mostrar).
-                let tx = cmd_tx.clone();
-                TrayIconEvent::set_event_handler(Some(move |ev: TrayIconEvent| {
-                    if let TrayIconEvent::Click { button: MouseButton::Left, button_state: MouseButtonState::Up, .. } = ev {
-                        let _ = tx.send(TrayCmd::Show);
-                    }
-                }));
-                let tx = cmd_tx.clone();
-                MenuEvent::set_event_handler(Some(move |ev: MenuEvent| match ev.id.0.as_str() {
-                    "open" => {
-                        let _ = tx.send(TrayCmd::Show);
-                    }
-                    "quit" => {
-                        let _ = tx.send(TrayCmd::Quit);
-                    }
-                    _ => {}
-                }));
-                Some(Tray { _icon: t })
+        // Os handlers são globais do tray-icon: valem para o ícone da outra thread.
+        let tx = cmd_tx.clone();
+        TrayIconEvent::set_event_handler(Some(move |ev: TrayIconEvent| {
+            // Clique esquerdo no ícone = abrir (não alterna: mostrar).
+            if let TrayIconEvent::Click { button: MouseButton::Left, button_state: MouseButtonState::Up, .. } = ev {
+                let _ = tx.send(TrayCmd::Show);
             }
-            Err(e) => {
-                eprintln!("bandeja: não deu para criar: {e}");
-                None
+        }));
+        let tx = cmd_tx.clone();
+        MenuEvent::set_event_handler(Some(move |ev: MenuEvent| match ev.id.0.as_str() {
+            "open" => {
+                let _ = tx.send(TrayCmd::Show);
             }
-        };
+            "quit" => {
+                let _ = tx.send(TrayCmd::Quit);
+            }
+            _ => {}
+        }));
+
+        // Menu e ícone não são `Send`: o builder nasce na thread da bandeja. Bandeja que não sobe
+        // não derruba o app (o X fecha de verdade quando não há bandeja).
+        let tray = tray_art::spawn("utils-tray-icon", move || {
+            let open = MenuItem::with_id("open", labels.open.as_str(), true, None);
+            let quit = MenuItem::with_id("quit", labels.quit.as_str(), true, None);
+            let menu = Menu::new();
+            let _ = menu.append(&open);
+            let _ = menu.append(&quit);
+            TrayIconBuilder::new().with_menu(Box::new(menu)).with_tooltip(labels.tooltip)
+        })
+        .map(|host| Tray { _host: host });
 
         let handle = std::thread::Builder::new().name("utils-tray".into()).spawn(move || {
             // Janela oculta não roda frame: mostrar é aqui, no SO direto, e o

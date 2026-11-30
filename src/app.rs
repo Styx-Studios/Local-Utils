@@ -296,6 +296,10 @@ impl UtilsApp {
                 TrayCmd::Quit => {
                     // Gravação atômica antes de derrubar: o exit não roda Drop.
                     self.save_history();
+                    // Nem o da bandeja: soltá-la aqui tira o ícone da barra (sem isso ele fica
+                    // lá até o mouse passar por cima).
+                    #[cfg(windows)]
+                    drop(self.tray_icon.take());
                     std::process::exit(0);
                 }
             }
