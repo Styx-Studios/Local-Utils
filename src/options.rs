@@ -152,8 +152,9 @@ impl OptionsState {
     }
 }
 
-/// Desenha o diálogo (se aberto) e devolve o que aplicar. `general` (idioma e tema) entra no topo e `about`
-/// (versão, repositório, atualizações) no fim do corpo: são das Configurações da suíte e moram em `shell.rs`.
+/// Desenha o diálogo (se aberto) e devolve o que aplicar. `general` (idioma, tema e a verificação de atualização
+/// ao abrir) entra no topo e `about` (versão, repositório, atualizações) no fim do corpo: são das Configurações
+/// da suíte e moram em `shell.rs`.
 pub fn show(ctx: &egui::Context, state: &mut OptionsState, general: impl FnOnce(&mut egui::Ui), about: impl FnOnce(&mut egui::Ui)) -> Outcome {
     let mut out = Outcome::default();
     if !state.open {

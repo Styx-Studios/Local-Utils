@@ -71,6 +71,15 @@ pub struct Prefs {
     /// Recentes da aba Cor, em hex `#RRGGBB`, mais novo primeiro. O cap (32) e
     /// o dedupe ficam na aba (`picker.rs`); aqui é só a persistência.
     pub recent_colors: Vec<String>,
+    /// Procurar uma release nova ao abrir o app. Ligada por padrão: a consulta do arranque roda e o prompt do
+    /// updater abre se houver release nova. Desligada, a consulta não roda (o "Check for Updates…" das
+    /// Configurações continua funcionando).
+    #[serde(default = "default_check_updates")]
+    pub check_updates_at_startup: bool,
+}
+
+fn default_check_updates() -> bool {
+    true
 }
 
 impl Default for Prefs {
@@ -87,6 +96,7 @@ impl Default for Prefs {
             alarm_sound: String::new(),
             notes: String::new(),
             recent_colors: Vec::new(),
+            check_updates_at_startup: default_check_updates(),
         }
     }
 }
@@ -204,5 +214,24 @@ mod tests {
         assert!(prefs.alarm_sound.is_empty(), "o som do alarme nasce vazio (bipes do SO)");
         assert!(prefs.notes.is_empty(), "o scratchpad nasce vazio");
         assert!(prefs.recent_colors.is_empty(), "os recentes de cor nascem vazios");
+        assert!(prefs.check_updates_at_startup, "a verificação ao abrir nasce ligada");
+    }
+
+    #[test]
+    fn the_update_check_choice_comes_back() {
+        let path = scratch("update-check");
+        let mut prefs = Prefs::new("en", ThemeMode::Light);
+        prefs.check_updates_at_startup = false;
+        save_to(&path, &prefs).expect("grava");
+        assert!(!load_from(&path).check_updates_at_startup);
+    }
+
+    /// Um config.json de antes da opção (sem o campo) abre com a verificação ao abrir ligada.
+    #[test]
+    fn an_old_file_without_the_update_check_opens_checking() {
+        let path = scratch("old-update-check");
+        std::fs::create_dir_all(path.parent().expect("pasta")).expect("pasta");
+        std::fs::write(&path, r#"{"language":"es","theme":"dark"}"#).expect("grava");
+        assert!(load_from(&path).check_updates_at_startup);
     }
 }

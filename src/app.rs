@@ -469,10 +469,18 @@ impl UtilsApp {
         }
     }
 
-    /// Check de update no arranque (chamado antes do primeiro frame): achou
-    /// release nova, o prompt do updater abre sozinho.
+    /// Se a verificação do arranque roda: a opção de Configurações, ligada por padrão.
+    fn wants_the_startup_update_check(prefs: &Prefs) -> bool {
+        prefs.check_updates_at_startup
+    }
+
+    /// Check de update no arranque (chamado antes do primeiro frame): achou release nova, o prompt do updater
+    /// abre sozinho — a não ser que a pessoa o tenha desligado nas Configurações (a manual continua lá). A
+    /// decisão é uma função à parte porque chamá-la de verdade dispara uma consulta de rede, que teste não faz.
     pub fn check_at_start(&mut self, ctx: &egui::Context) {
-        self.updater.check_at_start(ctx);
+        if Self::wants_the_startup_update_check(&self.cfg) {
+            self.updater.check_at_start(ctx);
+        }
     }
 
     /// Aplica o que o diálogo de opções devolveu: autostart (na hora), config
