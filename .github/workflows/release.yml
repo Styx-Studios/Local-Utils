@@ -169,7 +169,7 @@ jobs:
           gh release create "${GITHUB_REF_NAME}" \
             --repo "$GITHUB_REPOSITORY" \
             --title "Local Utils ${GITHUB_REF_NAME}" \
-            --notes "Utilitários do cotidiano 100% locais e offline — clipboard na bandeja + ferramentas leves." \
+            --notes "Everyday utilities, 100% local and offline - clipboard in the tray + lightweight tools." \
             dist/windows/* dist/linux/* dist/arch/* dist/SHA256SUMS.txt \
           || gh release upload "${GITHUB_REF_NAME}" --repo "$GITHUB_REPOSITORY" --clobber \
             dist/windows/* dist/linux/* dist/arch/* dist/SHA256SUMS.txt
