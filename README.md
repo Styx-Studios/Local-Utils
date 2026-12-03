@@ -90,7 +90,8 @@ capture one is still edited in `config.json` only.
 - On start the app asks GitHub whether a newer version exists; Settings has the same check on demand. It
   downloads only when you accept, from this repository's releases. Before installing an update, the app checks
   the file against the SHA-256 the release publishes; when the release has a minisign signature, the
-  updater also checks it, but for now it only logs a mismatch instead of refusing the file. There is no setting to turn the check off yet.
+  updater also checks it, but for now it only logs a mismatch instead of refusing the file. "Check for updates at startup" in Settings turns the check on
+  start off.
 - No account, analytics or crash reporting.
 
 Security notes, all checkable in this repository:
