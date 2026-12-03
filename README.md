@@ -89,8 +89,7 @@ capture one is still edited in `config.json` only.
 - What you copy, capture, type or convert never leaves the computer.
 - On start the app asks GitHub whether a newer version exists; Settings has the same check on demand. It
   downloads only when you accept, from this repository's releases. Before installing an update, the app checks
-  the file against the SHA-256 the release publishes; when the release has a minisign signature, the
-  updater also checks it, but for now it only logs a mismatch instead of refusing the file. "Check for updates at startup" in Settings turns the check on
+  the file against the SHA-256 the release publishes and refuses a file that doesn't match. "Check for updates at startup" in Settings turns the check on
   start off.
 - No account, analytics or crash reporting.
 
@@ -109,16 +108,9 @@ Windows 10/11 (x64): `.msi` per-machine installer (into `Program Files`, with St
 or a portable `.zip`. Linux (x86_64): `.AppImage`, `.deb`, `.rpm`, an Arch `.pkg.tar.zst` or a plain `.tar.gz`.
 All in [Releases](https://github.com/Styx-Studios/Local-Utils/releases/latest). macOS is not published.
 
-Release files are signed with [minisign](https://jedisct1.github.io/minisign/), the same key as every Local app, when the
-release pipeline has the signing key. If it does not, the release is published without `.minisig` files and the
-workflow only logs a warning, so check that the `.minisig` is in the release before relying on it. Each release has a
-`SHA256SUMS.txt`:
-
-```sh
-minisign -Vm <file> -P RWTqN+hTTCFbDCGCA1cEJRLp2FSluxIUiJfqdoAYwkwNNVH5MTYH8qSN
-```
-
-The public key is also in [packaging/minisign.pub](packaging/minisign.pub).
+Each release has a `SHA256SUMS.txt` with the SHA-256 of every file. To check a download, compare
+its hash with the file's line there (`sha256sum <file>` on Linux, `Get-FileHash <file>` in
+PowerShell). The in-app updater makes the same check and refuses a file that doesn't match.
 
 ## Where it comes from
 
@@ -181,7 +173,7 @@ A recent stable Rust toolchain is enough. On Linux, install the system packages 
 
 Local Utils follows the same rules as every Local app: local files and no account, Rust only (including the UI
 and the cryptography), one self-contained repository per app, governed dependencies, and releases built
-from a tag (signed with the suite's key when the pipeline has it). Most of the code is written by AI coding agents (Claude Code and OpenCode) from written plans,
+from a tag. Most of the code is written by AI coding agents (Claude Code and OpenCode) from written plans,
 reviewed by the maintainer and held to the same checks and CI. The reasons for each decision:
 [How we make the Local apps](https://github.com/Styx-Studios/.github/blob/main/profile/README.md#how-we-make-the-local-apps).
 
