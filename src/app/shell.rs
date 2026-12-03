@@ -1,5 +1,6 @@
 //! A casca da suíte no Utils: os botões da barra de cima (engrenagem, tema, lupa), as Configurações (as opções
-//! do app com idioma, tema e Sobre) e a paleta de comandos. Os comandos rodam o mesmo código dos botões das abas.
+//! do app com idioma, tema, a verificação de atualização ao abrir e Sobre) e a paleta de comandos. Os comandos
+//! rodam o mesmo código dos botões das abas.
 
 use craft_icons::{Icon, ThemeMode};
 use craft_palette::Command;
@@ -81,14 +82,15 @@ impl UtilsApp {
         }
     }
 
-    /// Configurações: idioma e tema no topo, as opções do app no meio e a seção Sobre (versão, repositório,
-    /// atualizações) no fim.
+    /// Configurações: idioma, tema, a verificação de atualização ao abrir, as opções do app no meio e a seção
+    /// Sobre (versão, repositório, atualizações) no fim.
     pub(crate) fn settings_modal(&mut self, ctx: &egui::Context) {
         let was_open = self.options.is_open();
         let mut check = false;
         let language = self.cfg.language.clone();
         let mut new_language = language.clone();
         let mut mode = self.cfg.mode();
+        let mut check_updates_at_startup = self.cfg.check_updates_at_startup;
         let status = self.updater.status().clone();
         let general = |ui: &mut egui::Ui| {
             egui::Grid::new("settings-grid").num_columns(2).spacing([12.0, 8.0]).show(ui, |ui| {
@@ -113,6 +115,12 @@ impl UtilsApp {
                     }
                 });
                 ui.end_row();
+            });
+            // Desligada, o check do arranque não roda; o botão "Check for Updates…" continua.
+            ui.add_space(8.0);
+            ui.horizontal(|ui| {
+                let label = ui.label(tr("Check for updates at startup"));
+                ui.checkbox(&mut check_updates_at_startup, "").labelled_by(label.id);
             });
         };
         let about = |ui: &mut egui::Ui| {
@@ -145,6 +153,10 @@ impl UtilsApp {
         }
         if self.cfg.mode() != mode {
             self.set_mode(ctx, mode);
+        }
+        if self.cfg.check_updates_at_startup != check_updates_at_startup {
+            self.cfg.check_updates_at_startup = check_updates_at_startup;
+            self.save_config();
         }
         if check {
             self.updater.check_now(ctx);
