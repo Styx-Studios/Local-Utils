@@ -42,6 +42,7 @@
 	{n} item	{n} elemento
 	Settings	Configuración
 	Start with Windows	Iniciar con Windows
+	Start when you sign in	Iniciar al iniciar sesión
 	Global hotkey	Atajo global
 	shortcut already in use	atajo en conflicto
 	invalid shortcut — using the default	atajo inválido — usando el predeterminado

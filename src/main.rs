@@ -34,9 +34,6 @@ mod tools_notes;
 mod tools_units;
 mod transfer;
 mod tray;
-// Só o Windows tem bandeja; nos testes, a lógica pura roda em qualquer SO.
-#[cfg(any(windows, test))]
-mod tray_art;
 mod ui;
 mod workarea;
 

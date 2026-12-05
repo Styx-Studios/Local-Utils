@@ -1,29 +1,27 @@
-//! Bandeja do sistema (Windows): ícone com menu "Abrir"/"Sair" e a thread que
-//! atende os comandos (molde do `spawn_tray` do local-keys).
+//! The tray (Windows): the icon with its "Open"/"Quit" menu, through `craft-tray`, and the thread
+//! that serves its commands.
 //!
-//! A thread é obrigatória: com a janela oculta o eframe congela (sem WM_PAINT
-//! não há frame), então os handlers do tray-icon não podem depender do loop de
-//! UI — mostram a janela pelo `winctl` (SO direto) e só avisam o app pelo
-//! canal, que é drenado no início de cada frame.
+//! The thread is needed: with the window hidden eframe freezes (no WM_PAINT, no frame), so the
+//! tray's commands cannot depend on the UI loop. They show the window through `winctl` (the system,
+//! directly) and only tell the app over the channel, which is drained at the start of each frame.
 //!
-//! Fora do Windows não há bandeja (política da suíte: o tray-icon puxaria
-//! gtk3 pro AppImage) — o canal nasce desconectado e o X fecha o app.
+//! Off Windows there is no tray: the app lives in it by hiding its window, and a Wayland window
+//! cannot be hidden and shown again. The channel is born disconnected and the X closes the app.
 
-/// Comando vindo da bandeja (thread própria → app).
+/// A command from the tray (its own thread → the app).
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
-// No Linux o `spawn` é stub e nada constrói as variantes — allow daquele alvo.
+// Off Windows `spawn` is a stub and nothing builds the variants.
 #[cfg_attr(not(windows), allow(dead_code))]
 pub enum TrayCmd {
-    /// Mostrar/focar a janela (clique no ícone ou "Abrir").
+    /// Show and focus the window (a click on the icon, or "Open").
     Show,
-    /// Sair DE VERDADE: o app salva o histórico e encerra o processo.
+    /// Quit FOR REAL: the app saves the history and ends the process.
     Quit,
 }
 
-/// Textos do menu/ícone. Montados uma vez na subida, no idioma do boot (trocar
-/// o idioma vale no próximo arranque, como o resto do que é do SO).
-// Fora do Windows não há menu (o `spawn` ignora os rótulos): sem isso o lint
-// reclamaria dos campos nunca lidos naquele alvo.
+/// The words of the menu and the icon. Built once at start, in the language of the boot (changing
+/// the language applies at the next start, like everything that belongs to the system).
+// Off Windows there is no menu (`spawn` ignores the labels).
 #[cfg_attr(not(windows), allow(dead_code))]
 pub struct Labels {
     pub tooltip: String,
@@ -31,64 +29,43 @@ pub struct Labels {
     pub quit: String,
 }
 
+/// The tray glyph (from the studio's `tray-icons`): dark on a light taskbar, white on a dark one.
+#[cfg(any(windows, test))]
+const ART: craft_tray::Art = craft_tray::art!("../icons/tray");
+
 #[cfg(windows)]
 mod imp {
     use std::sync::mpsc::{Receiver, channel};
 
-    use tray_icon::menu::{Menu, MenuEvent, MenuItem};
-    use tray_icon::{MouseButton, MouseButtonState, TrayIconBuilder, TrayIconEvent};
+    use super::{ART, Labels, TrayCmd};
+    use crate::winctl;
 
-    use super::{Labels, TrayCmd};
-    use crate::{tray_art, winctl};
+    pub use craft_tray::Tray;
 
-    /// A bandeja viva. Segurar isto segura o ícone (na thread dele, ver `tray_art`); o drop o remove.
-    pub struct Tray {
-        _host: tray_art::Host,
-    }
-
-    /// Sobe a bandeja e a thread que atende os comandos dela. Devolve o ícone
-    /// (que o app segura vivo) e o canal que o frame drena.
+    /// Puts the icon in the tray and starts the thread that serves its commands. Returns the tray
+    /// (the app keeps it alive; its drop removes the icon) and the channel the frame drains.
     pub fn spawn(labels: Labels) -> (Option<Tray>, Receiver<TrayCmd>) {
         let (app_tx, app_rx) = channel::<TrayCmd>();
         let (cmd_tx, cmd_rx) = channel::<TrayCmd>();
 
-        // Os handlers são globais do tray-icon: valem para o ícone da outra thread.
-        let tx = cmd_tx.clone();
-        TrayIconEvent::set_event_handler(Some(move |ev: TrayIconEvent| {
-            // Clique esquerdo no ícone = abrir (não alterna: mostrar).
-            if let TrayIconEvent::Click { button: MouseButton::Left, button_state: MouseButtonState::Up, .. } = ev {
-                let _ = tx.send(TrayCmd::Show);
-            }
-        }));
-        let tx = cmd_tx.clone();
-        MenuEvent::set_event_handler(Some(move |ev: MenuEvent| match ev.id.0.as_str() {
-            "open" => {
-                let _ = tx.send(TrayCmd::Show);
-            }
-            "quit" => {
-                let _ = tx.send(TrayCmd::Quit);
-            }
-            _ => {}
-        }));
-
-        // Menu e ícone não são `Send`: o builder nasce na thread da bandeja. Bandeja que não sobe
-        // não derruba o app (o X fecha de verdade quando não há bandeja).
-        let tray = tray_art::spawn("utils-tray-icon", move || {
-            let open = MenuItem::with_id("open", labels.open.as_str(), true, None);
-            let quit = MenuItem::with_id("quit", labels.quit.as_str(), true, None);
-            let menu = Menu::new();
-            let _ = menu.append(&open);
-            let _ = menu.append(&quit);
-            TrayIconBuilder::new().with_menu(Box::new(menu)).with_tooltip(labels.tooltip)
-        })
-        .map(|host| Tray { _host: host });
+        // A tray that does not come up does not take the app down (the X then closes for real).
+        let tray = craft_tray::spawn(
+            craft_tray::Spec {
+                id: "local-utils",
+                tooltip: labels.tooltip,
+                art: ART,
+                // A left click on the icon opens (it does not toggle).
+                click: Some(TrayCmd::Show),
+                menu: vec![craft_tray::Item::new(labels.open, TrayCmd::Show), craft_tray::Item::new(labels.quit, TrayCmd::Quit)],
+            },
+            cmd_tx,
+        );
 
         let handle = std::thread::Builder::new().name("utils-tray".into()).spawn(move || {
-            // Janela oculta não roda frame: mostrar é aqui, no SO direto, e o
-            // evento só avisa o app (que pede repaint/derruba o processo).
-            // A mesma thread consome a flag "mostra-te" da segunda instância
-            // (single-instance, ver main): o frame não roda com a janela
-            // oculta, então não pode ser o app.
+            // A hidden window runs no frame: showing happens here, on the system directly, and the
+            // event only tells the app (which asks for a repaint or ends the process). This thread
+            // also consumes the "show yourself" flag of a second instance (single-instance, see
+            // main): the frame does not run with the window hidden, so it cannot be the app.
             let show_flag = crate::prefs::config_dir(crate::app::APP_ID).join("show.flag");
             loop {
                 match cmd_rx.recv_timeout(std::time::Duration::from_millis(200)) {
@@ -98,8 +75,8 @@ mod imp {
                             let _ = app_tx.send(TrayCmd::Show);
                         }
                         TrayCmd::Quit => {
-                            // Janela visível primeiro: o "Sair" roda no frame (que
-                            // só existe com a janela acordada), salva e encerra.
+                            // The window visible first: "Quit" runs in the frame (which only
+                            // exists with the window awake), saves and ends.
                             winctl::show();
                             let _ = app_tx.send(TrayCmd::Quit);
                         }
@@ -115,7 +92,7 @@ mod imp {
             }
         });
         if let Err(e) = handle {
-            eprintln!("bandeja: thread: {e}");
+            eprintln!("tray: thread: {e}");
         }
 
         (tray, app_rx)
@@ -128,8 +105,8 @@ mod imp {
 
     use super::{Labels, TrayCmd};
 
-    /// Fora do Windows não há bandeja: tipo vazio só pra assinatura bater.
-    #[allow(dead_code)] // nunca é construído neste alvo; existe pro tipo do `spawn`.
+    /// Off Windows there is no tray: an empty type so the signature matches.
+    #[allow(dead_code)] // never built on this target; it exists for the type of `spawn`.
     pub struct Tray;
 
     pub fn spawn(_labels: Labels) -> (Option<Tray>, Receiver<TrayCmd>) {
@@ -138,8 +115,16 @@ mod imp {
     }
 }
 
-// Fora do Windows o `Tray` não existe (stub) — só o `spawn` é reexportado.
+// Off Windows `Tray` does not exist (stub): only `spawn` is re-exported.
 #[cfg(not(windows))]
 pub use imp::spawn;
 #[cfg(windows)]
 pub use imp::{Tray, spawn};
+
+#[cfg(test)]
+mod tests {
+    #[test]
+    fn the_tray_glyph_has_every_size_and_contrasts_with_the_taskbar() {
+        assert_eq!(super::ART.check(), Ok(()));
+    }
+}

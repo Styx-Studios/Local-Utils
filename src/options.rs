@@ -3,8 +3,8 @@
 //!
 //! Os rascunhos ficam aqui e só viram config no **Salvar** — fechar o diálogo
 //! (X, Esc, clique fora) descarta as mudanças de texto/lista. Exceção: o
-//! autostart é um toggle do SO e vale na hora (o app grava a chave Run e
-//! devolve o cache no config).
+//! autostart é um toggle do SO e vale na hora (o app grava a chave Run no Windows ou a
+//! entrada de autostart no Linux, e devolve o cache no config).
 //!
 //! O atalho não é digitado: o botão **Registrar atalho** entra em modo de
 //! captura e o próximo par modificadores+tecla vira o valor, no mesmo formato
@@ -152,6 +152,12 @@ impl OptionsState {
     }
 }
 
+/// The words of the autostart switch: Windows by name where that is the system, the neutral ones
+/// elsewhere (Linux keeps the entry in `~/.config/autostart`).
+fn autostart_label() -> &'static str {
+    if cfg!(windows) { tr("Start with Windows") } else { tr("Start when you sign in") }
+}
+
 /// Desenha o diálogo (se aberto) e devolve o que aplicar. `general` (idioma, tema e a verificação de atualização
 /// ao abrir) entra no topo e `about` (versão, repositório, atualizações) no fim do corpo: são das Configurações
 /// da suíte e moram em `shell.rs`.
@@ -186,8 +192,9 @@ pub fn show(ctx: &egui::Context, state: &mut OptionsState, general: impl FnOnce(
 
             // ── autostart (vale na hora) ──────────────────────────────────
             let mut autostart = state.autostart;
-            let check = ui.add_enabled(windows, egui::Checkbox::new(&mut autostart, tr("Start with Windows")));
-            if windows {
+            let can_autostart = craft_tray::autostart::SUPPORTED;
+            let check = ui.add_enabled(can_autostart, egui::Checkbox::new(&mut autostart, autostart_label()));
+            if can_autostart {
                 if check.changed() {
                     state.autostart = autostart;
                     out.autostart = Some(autostart);

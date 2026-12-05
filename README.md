@@ -97,7 +97,7 @@ Security notes, all checkable in this repository:
 
 - TLS for the update check and the download is pure Rust (rustls with a RustCrypto provider). `cargo-deny` bans `ring` and
   `aws-lc` from the build, and OpenSSL is not used.
-- In the app's own code, `unsafe` appears only in calls to the Windows API: window and tray control, the
+- In the app's own code, `unsafe` appears only in calls to the Windows API: window control, the
   clipboard listener, global shortcuts, screen capture, pasting, OCR, the battery reading and the alarm sound.
 - Releases are built by GitHub Actions from a tagged commit with `--locked` dependencies, every dependency
   passes `cargo-deny`, and none comes from a git URL.

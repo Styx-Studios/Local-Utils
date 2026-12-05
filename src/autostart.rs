@@ -1,67 +1,35 @@
-//! Autostart no login (Windows): valor na chave
-//! `HKCU\Software\Microsoft\Windows\CurrentVersion\Run`.
+//! Starting with the system, through `craft-tray`: a value under `HKCU\...\Run` on Windows, an XDG
+//! autostart entry (`~/.config/autostart/local-utils.desktop`) on Linux.
 //!
-//! HKCU (não HKLM) de propósito: subir no login do usuário não pede elevação e
-//! o MSI é per-machine — o instalador não pode escrever no perfil de ninguém.
-//! O registro é a fonte da verdade (`enabled` sempre relê); o `autostart_ok` do
-//! config é só cache pra UI abrir coerente.
-//!
-//! Fora do Windows tudo vira stub (não há chave Run): `set` devolve erro e a
-//! UI deixa o toggle desabilitado.
+//! Per user on purpose: starting at sign-in needs no elevation, and the MSI is per-machine (the
+//! installer cannot write to anyone's profile). The system is the source of truth (`enabled` always
+//! reads it again); `autostart_ok` in the config is only a cache so the UI opens consistent.
 
-/// O app está configurado pra subir no login?
+use craft_tray::autostart::Entry;
+
+/// The names are stable: they are how the app finds its entry (and removes it) later.
+pub const ENTRY: Entry = Entry { run_value: "LocalUtils", desktop_file: "local-utils.desktop", name: "Local Utils", icon: "local-utils", args: &[] };
+
+/// Is the app set to start at sign-in?
 pub fn enabled() -> bool {
-    imp::enabled()
+    ENTRY.enabled()
 }
 
-/// Liga/desliga o autostart. `false` é idempotente (valor ausente = ok).
+/// Turns the autostart on or off. Off is idempotent (a missing entry is fine).
 pub fn set(on: bool) -> Result<(), String> {
-    imp::set(on)
+    ENTRY.set(on).map_err(|e| e.to_string())
 }
 
-#[cfg(windows)]
-mod imp {
-    use winreg::RegKey;
-    use winreg::enums::{HKEY_CURRENT_USER, KEY_READ, KEY_WRITE};
+#[cfg(test)]
+mod tests {
+    use super::*;
 
-    /// Nome do valor na chave Run. Estável: é por ele que o app se acha (e se
-    /// remove) depois.
-    const VALUE_NAME: &str = "LocalUtils";
-
-    /// A chave Run do usuário atual.
-    const RUN_KEY: &str = r"Software\Microsoft\Windows\CurrentVersion\Run";
-
-    pub fn enabled() -> bool {
-        RegKey::predef(HKEY_CURRENT_USER).open_subkey_with_flags(RUN_KEY, KEY_READ).and_then(|key| key.get_value::<String, _>(VALUE_NAME)).is_ok()
-    }
-
-    pub fn set(on: bool) -> Result<(), String> {
-        let key =
-            RegKey::predef(HKEY_CURRENT_USER).open_subkey_with_flags(RUN_KEY, KEY_READ | KEY_WRITE).map_err(|e| format!("abrir {RUN_KEY}: {e}"))?;
-        if on {
-            let exe = std::env::current_exe().map_err(|e| format!("caminho do executável: {e}"))?;
-            // Aspas: o caminho pode ter espaço (Program Files). `--autostart`
-            // não existe (o app sobe igual), mas o valor fica auto-explicativo.
-            let value = format!("\"{}\"", exe.display());
-            key.set_value(VALUE_NAME, &value).map_err(|e| format!("gravar o valor: {e}"))
-        } else {
-            match key.delete_value(VALUE_NAME) {
-                Ok(()) => Ok(()),
-                // Já não estava lá: desligar de novo não é erro.
-                Err(e) if e.kind() == std::io::ErrorKind::NotFound => Ok(()),
-                Err(e) => Err(format!("remover o valor: {e}")),
-            }
-        }
-    }
-}
-
-#[cfg(not(windows))]
-mod imp {
-    pub fn enabled() -> bool {
-        false
-    }
-
-    pub fn set(_on: bool) -> Result<(), String> {
-        Err("autostart: só Windows por enquanto".into())
+    /// The Linux entry must point at the launcher's own names, or the desktop shows a blank icon.
+    #[test]
+    fn the_linux_entry_uses_the_packaged_names() {
+        let desktop = include_str!("../packaging/linux/local-utils.desktop");
+        assert!(desktop.lines().any(|l| l == format!("Icon={}", ENTRY.icon)), "Icon= of the packaged launcher");
+        assert_eq!(ENTRY.desktop_file, "local-utils.desktop");
+        assert!(ENTRY.args.is_empty(), "the app starts the same way at sign-in");
     }
 }

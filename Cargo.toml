@@ -68,6 +68,9 @@ craft-desktop-theme = { path = "libs/craft-libs/crates/desktop-theme" }
 craft-icons = { path = "libs/craft-libs/crates/icons", features = ["egui"] }
 # A paleta de comandos da suíte (lupa e Ctrl+K); fonte: local-libs.
 craft-palette = { path = "libs/craft-libs/crates/palette" }
+# The tray icon (Windows) and the start-with-the-system switch (Windows: the Run key; Linux: an XDG
+# autostart entry). Source: local-libs.
+craft-tray = { path = "libs/craft-libs/crates/tray" }
 # Carregador de SVG dos ícones da suíte (resvg, Rust puro); fork vendored via [patch].
 egui_extras = { version = "0.37", default-features = false, features = ["svg"] }
 # Seletor NATIVO de arquivo/pasta. Defaults do rfd 0.17 no Linux = backend
@@ -111,9 +114,6 @@ egui_kittest = { version = "0.37", default-features = false, features = ["wgpu"]
 # Leitura/escrita do CONTEÚDO do clipboard (texto, HTML, RTF, arquivos e
 # imagem) — mesma crate que o local-keys usa; já vinha no grafo pelo arboard.
 clipboard-win = "5.4"
-# Bandeja: MESMA crate/versão do local-keys (tray-icon 0.24). Só no Windows —
-# no Linux o tray-icon puxaria muda→gtk3 pra dentro do AppImage.
-tray-icon = "0.24"
 # Atalho global (Win+Alt+V): registra no SO e entrega WM_HOTKEY numa thread
 # própria. 0.8 = última estável; usa windows-sys 0.59, que já estava no grafo.
 global-hotkey = "0.8"
@@ -122,9 +122,6 @@ global-hotkey = "0.8"
 # registrada no local-deps) — ela usa `windows 0.62` e `image 0.25`, as duas que
 # este app já tem, então não entra instância duplicada de nenhuma das duas.
 xcap = "=0.9.8"
-# Autostart: HKCU\Software\Microsoft\Windows\CurrentVersion\Run — mesma crate
-# (e versão) que o craft-update já puxa de forma transitiva.
-winreg = "0.55"
 # Abrir a página da release ("Download" do prompt do updater) — mesmo caminho
 # do local-keys (ShellExecuteW, sem dep extra de shell). 0.62 = a mesma
 # versão que wgpu/gpu-allocator já puxam: única instância de `windows` no
@@ -148,8 +145,6 @@ winreg = "0.55"
 # Media_Audio: PlaySoundW do alarme do relógio (`alarm_sound.rs`) — loop do
 # .wav do usuário e o stop (`PlaySoundW(null)`).
 # System_Diagnostics_Debug: MessageBeep (fallback de 3 bipes sem arquivo).
-# System_Registry + UI_HiDpi: tema e escala da barra de tarefas para o ícone da
-# bandeja (`tray_art.rs`).
 windows = { version = "0.62", features = [
     "Win32_Foundation",
     "Win32_Graphics_Gdi",
@@ -158,11 +153,9 @@ windows = { version = "0.62", features = [
     "Win32_System_Diagnostics_Debug",
     "Win32_System_LibraryLoader",
     "Win32_System_Power",
-    "Win32_System_Registry",
     "Win32_System_SystemInformation",
     "Win32_System_Threading",
     "Win32_System_WinRT",
-    "Win32_UI_HiDpi",
     "Win32_UI_Input_KeyboardAndMouse",
     "Win32_UI_Shell",
     "Win32_UI_WindowsAndMessaging",
