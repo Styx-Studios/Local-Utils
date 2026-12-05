@@ -30,7 +30,7 @@ pub struct Labels {
 }
 
 /// The tray glyph (from the studio's `tray-icons`): dark on a light taskbar, white on a dark one.
-#[cfg(any(windows, test))]
+#[cfg(windows)]
 const ART: craft_tray::Art = craft_tray::art!("../icons/tray");
 
 #[cfg(windows)]
@@ -121,7 +121,8 @@ pub use imp::spawn;
 #[cfg(windows)]
 pub use imp::{Tray, spawn};
 
-#[cfg(test)]
+// The glyph is only built where there is a tray.
+#[cfg(all(test, windows))]
 mod tests {
     #[test]
     fn the_tray_glyph_has_every_size_and_contrasts_with_the_taskbar() {
