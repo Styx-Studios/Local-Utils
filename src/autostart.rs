@@ -15,14 +15,26 @@ pub fn enabled() -> bool {
     ENTRY.enabled()
 }
 
-/// Turns the autostart on or off. Off is idempotent (a missing entry is fine).
+/// Turns the autostart on or off. Off is idempotent (a missing entry is fine). The error says what
+/// was being done and to what (the Run value, the autostart file), for the status line.
 pub fn set(on: bool) -> Result<(), String> {
-    ENTRY.set(on).map_err(|e| e.to_string())
+    ENTRY.set(on).map_err(|e| describe(on, &e))
+}
+
+fn describe(on: bool, e: &std::io::Error) -> String {
+    format!("{} ({e})", if on { "turning it on" } else { "turning it off" })
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn the_error_says_what_was_being_done() {
+        let e = std::io::Error::new(std::io::ErrorKind::PermissionDenied, "write the Run value \"LocalUtils\": Access is denied.");
+        assert_eq!(describe(true, &e), "turning it on (write the Run value \"LocalUtils\": Access is denied.)");
+        assert!(describe(false, &e).starts_with("turning it off ("));
+    }
 
     /// The Linux entry must point at the launcher's own names, or the desktop shows a blank icon.
     #[test]
