@@ -41,12 +41,14 @@ pub struct Skin {
     /// Trilho das barras de progresso (mais forte que o `hover`, para a barra
     /// aparecer sobre o `elevated` do card).
     pub track: egui::Color32,
-    /// Destaque SÓLIDO do tema (estrela de pin, foco da linha, pill primário).
+    /// Destaque SÓLIDO do tema (barras, contorno de foco, pill primário).
     /// Vem do `hyperlink_color` — o `selection.bg_fill` é o accent lavado
     /// (alpha baixo) e sumia como ícone/contorno (pagou no QA do v0.1.0).
     pub accent: egui::Color32,
     /// Texto sobre `accent` (pill primário).
     pub on_accent: egui::Color32,
+    /// O accent como TINTA (rótulo marcado, badge, estrela, valor em destaque) sobre as superfícies do app.
+    pub accent_text: egui::Color32,
     pub text: egui::Color32,
     pub muted: egui::Color32,
     pub border: egui::Color32,
@@ -82,8 +84,9 @@ impl Skin {
             track,
             accent,
             on_accent: ink_on(accent),
+            accent_text: v.selection.stroke.color,
             text,
-            muted: text.gamma_multiply(0.6),
+            muted: v.weak_text_color(),
             border: if v.dark_mode { egui::Color32::from_white_alpha(30) } else { egui::Color32::from_black_alpha(30) },
             hover: if v.dark_mode { egui::Color32::from_white_alpha(18) } else { egui::Color32::from_black_alpha(14) },
             danger,
@@ -135,7 +138,7 @@ pub fn begin_dialog(ui: &mut egui::Ui) {
     let skin = Skin::of(ui);
     let v = ui.visuals_mut();
     v.extreme_bg_color = skin.field;
-    v.selection.stroke = egui::Stroke::new(1.5_f32, skin.accent);
+    v.selection.stroke = egui::Stroke::new(1.5_f32, skin.accent_text);
     let w = &mut v.widgets;
     w.inactive.bg_stroke = egui::Stroke::new(1.0_f32, skin.border);
     w.inactive.weak_bg_fill = skin.field;

@@ -443,7 +443,7 @@ pub fn show(ui: &mut egui::Ui, state: &mut ClockState, alarms: &mut Vec<(String,
         if let Some((text, since)) = state.flash.clone() {
             let skin = Skin::of(ui);
             let visible = (now.saturating_sub(since) / BLINK_MS).is_multiple_of(2);
-            let ink = if visible { skin.accent } else { skin.accent.gamma_multiply(0.0) };
+            let ink = if visible { skin.accent_text } else { skin.accent_text.gamma_multiply(0.0) };
             ui.vertical_centered(|ui| {
                 ui.label(egui::RichText::new(text).strong().color(ink));
             });
@@ -585,7 +585,7 @@ fn pomodoro_ui(ui: &mut egui::Ui, state: &mut ClockState, now: u64) {
     let phase = phase_key;
     let phase_w = kit::text_width(ui, phase, egui::FontId::proportional(14.0)) + 24.0;
     centered_row(ui, phase_w, |ui| {
-        kit::badge_lg(ui, phase, skin.accent);
+        kit::badge_lg(ui, phase, skin.accent_text);
     });
     ui.add_space(8.0);
     let text = fmt_clock(state.pomo.countdown.remaining(now));
@@ -695,7 +695,7 @@ fn alarms_ui(ui: &mut egui::Ui, state: &mut ClockState, alarms: &mut Vec<(String
                     if kit::ghost_action(ui, "×").on_hover_text(tr("Remove")).clicked() {
                         remove = Some(index);
                     }
-                    kit::badge(ui, "⏰", skin.accent);
+                    kit::badge(ui, "⏰", skin.accent_text);
                 });
                 kit::hairline(ui);
             }

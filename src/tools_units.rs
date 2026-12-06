@@ -283,7 +283,7 @@ pub fn show(ui: &mut egui::Ui, state: &mut UnitsState, texts: &mut History) -> O
             match state.result() {
                 Ok(text) => {
                     ui.horizontal(|ui| {
-                        let label = egui::Label::new(egui::RichText::new(&text).font(egui::FontId::monospace(30.0)).strong().color(skin.accent))
+                        let label = egui::Label::new(egui::RichText::new(&text).font(egui::FontId::monospace(30.0)).strong().color(skin.accent_text))
                             .sense(egui::Sense::click());
                         let resp = ui.add(label).on_hover_text(tr("Copy"));
                         if resp.hovered() {

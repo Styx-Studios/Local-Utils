@@ -435,7 +435,7 @@ fn entry_row(ui: &mut egui::Ui, clock: &Clock, entry: &Entry, focused: bool, thu
 
     // Fundo: foco > hover > nada (o "ghost" da suíte — a lista fica limpa).
     let bg = if focused {
-        skin.accent.gamma_multiply(0.18)
+        crate::theme::selection_wash(skin.accent)
     } else if resp.hovered() {
         skin.hover
     } else {
@@ -477,7 +477,7 @@ fn entry_row(ui: &mut egui::Ui, clock: &Clock, entry: &Entry, focused: bool, thu
         let star = if entry.pinned { "★" } else { "☆" };
         // Preenchida + accent quando fixada; contorno em tinta forte (bem mais
         // legível que o `muted` de antes) quando não.
-        let ink = if entry.pinned { skin.accent } else { skin.text.gamma_multiply(0.75) };
+        let ink = if entry.pinned { skin.accent_text } else { skin.text.gamma_multiply(0.75) };
         let tip = if entry.pinned { tr("Unpin") } else { tr("Pin") };
         if kit::ghost_ink(ui, star, ink).on_hover_text(tip).clicked() {
             actions.pin = Some(entry.id);

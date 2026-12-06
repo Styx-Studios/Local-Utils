@@ -503,9 +503,10 @@ pub fn show(ui: &mut egui::Ui, state: &mut CalcState, texts: &mut History) -> Ou
                             ui.label(egui::RichText::new(message).color(skin.danger));
                         }
                         (None, Some(value)) => {
-                            let label = egui::Label::new(egui::RichText::new(value).font(egui::FontId::monospace(30.0)).strong().color(skin.accent))
-                                .truncate()
-                                .sense(egui::Sense::click());
+                            let label =
+                                egui::Label::new(egui::RichText::new(value).font(egui::FontId::monospace(30.0)).strong().color(skin.accent_text))
+                                    .truncate()
+                                    .sense(egui::Sense::click());
                             let resp = ui.add(label).on_hover_text(tr("Copy"));
                             if resp.hovered() {
                                 ui.ctx().set_cursor_icon(egui::CursorIcon::PointingHand);

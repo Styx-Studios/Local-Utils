@@ -553,7 +553,7 @@ fn hottest(comps: &Components) -> Option<f32> {
 fn cpu_card(ui: &mut egui::Ui, live: &Live, cores: &[f32], grid: CoreGrid) {
     let skin = Skin::of(ui);
     let cpu = usage_non_negative(live.sys.global_cpu_usage());
-    card_head(ui, tr("CPU"), &format!("· {cpu:.0}%"), skin.accent);
+    card_head(ui, tr("CPU"), &format!("· {cpu:.0}%"), skin.accent_text);
     ui.add_space(6.0);
     sparkline(ui, &live.cpu_hist, 100.0, skin.accent, SPARK_H);
     ui.add_space(10.0);
@@ -596,7 +596,7 @@ fn memory_card(ui: &mut egui::Ui, live: &Live, inner_h: f32) {
     let total = live.sys.total_memory();
     let used = live.sys.used_memory();
     let frac = if total == 0 { 0.0 } else { used as f32 / total as f32 };
-    card_head(ui, tr("Memory"), &format!("· {:.0}%", frac * 100.0), skin.accent);
+    card_head(ui, tr("Memory"), &format!("· {:.0}%", frac * 100.0), skin.accent_text);
     ui.add_space(8.0);
     // Sem arquivo de paginação o swap é 0/0: mostra "0 B / 0 B" (não é erro).
     let total_swap = live.sys.total_swap();
@@ -660,7 +660,7 @@ fn disks_card(ui: &mut egui::Ui, live: &Live) {
 fn network_card(ui: &mut egui::Ui, live: &Live) {
     let skin = Skin::of(ui);
     let (down, up) = net_deltas(live.nets.as_ref());
-    card_head(ui, tr("Network"), &format!("⬇ {} · ⬆ {}", format_rate(down as u64), format_rate(up as u64)), skin.accent);
+    card_head(ui, tr("Network"), &format!("⬇ {} · ⬆ {}", format_rate(down as u64), format_rate(up as u64)), skin.accent_text);
     ui.add_space(6.0);
     sparkline(ui, &live.down_hist, 0.0, skin.accent, SPARK_H_NET);
     ui.add_space(8.0);
@@ -710,7 +710,7 @@ fn energy_card(ui: &mut egui::Ui, live: &Live, average: Option<f32>, max: Option
                     tr("on battery")
                 };
                 // Bateria fraca fora da tomada é o único caso de alerta.
-                let ink = if info.percent <= 20 && !info.plugged { skin.danger } else { skin.accent };
+                let ink = if info.percent <= 20 && !info.plugged { skin.danger } else { skin.accent_text };
                 kit::badge(ui, &format!("⚡ {}% · {}", info.percent, state_key), ink);
             }
             None => {
@@ -796,7 +796,7 @@ fn process_row(ui: &mut egui::Ui, row: &ProcRow, kill: &mut Option<(u32, String)
         kit::badge(ui, &format_bytes(row.mem), skin.muted);
         ui.add_space(4.0);
         let cpu = usage_non_negative(row.cpu);
-        let cpu_ink = if cpu >= 50.0 { skin.accent } else { skin.text };
+        let cpu_ink = if cpu >= 50.0 { skin.accent_text } else { skin.text };
         kit::badge(ui, &format!("{cpu:.0}%"), cpu_ink);
     });
 }

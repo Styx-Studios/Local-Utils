@@ -387,7 +387,7 @@ fn row_ui(ui: &mut egui::Ui, clock: &Clock, row: &Row, focused: bool) -> egui::R
     let width = ui.available_width().max(1.0);
     let (rect, resp) = ui.allocate_exact_size(egui::vec2(width, ROW_H), egui::Sense::click());
     let bg = if focused {
-        skin.accent.gamma_multiply(0.18)
+        crate::theme::selection_wash(skin.accent)
     } else if resp.hovered() {
         skin.hover
     } else {
