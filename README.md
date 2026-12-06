@@ -84,6 +84,14 @@ list, the arrows move, `Enter` copies, `Delete` removes the focused entry and `E
 Both global shortcuts live in `config.json`; the clipboard one can also be recorded in Settings, while the
 capture one is still edited in `config.json` only.
 
+### Keyboard only and screen readers
+
+`Tab` and `Shift+Tab` walk every control of each tab and dialog, and `Space` or `Enter` activates the focused
+one; a test walks them on every change, so a control that Tab cannot reach fails the build. Controls announce a
+name and a role to screen readers through AccessKit (UI Automation on Windows, AT-SPI on Linux). Selecting the
+region of a screen capture and drawing on it need a pointer. We have not yet run the app end to end with NVDA,
+Narrator or Orca: if something reads wrong or cannot be reached, please open an issue.
+
 ## Network and privacy
 
 - What you copy, capture, type or convert never leaves the computer.
