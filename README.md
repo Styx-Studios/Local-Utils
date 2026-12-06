@@ -120,7 +120,7 @@ theme and command palette in the title bar, tabs in the window, one config file.
 
 What is not ours is vendored under `libs/`, and kept as close to its source as the app allows:
 
-- `libs/egui` and `libs/winit` are vendored copies of our forks (egui `6d518fc`, winit `a517b38`), the same ones
+- `libs/egui` and `libs/winit` are vendored copies of our forks (egui `079906a`, winit `3fd7ae6`), the same ones
   the suite uses.
 - `libs/craft-libs` holds the shared crates we use — the updater (`craft-update`), the icons, the command palette,
   the translation catalogs and the desktop theme. The copies come from our `local-libs` and began as crates of the
