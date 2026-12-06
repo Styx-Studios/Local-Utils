@@ -113,6 +113,8 @@ sysinfo = { version = "0.40", default-features = false, features = ["system", "d
 [dev-dependencies]
 # Testes de UI sem janela (egui_kittest): a barra, as Configurações e a paleta respondem a cliques e teclas.
 egui_kittest = { version = "0.37", default-features = false, features = ["wgpu"] }
+# Keyboard reach: Tab stops at every enabled input widget of each tab and dialog.
+craft-a11y = { path = "libs/craft-libs/crates/a11y" }
 
 [target.'cfg(windows)'.dependencies]
 # The tray icon: craft-tray with its `tray` feature (tray-icon underneath), Windows only.
