@@ -480,6 +480,24 @@ fn every_field_has_a_name() {
     }
 }
 
+/// O Tab chega em todo controle habilitado de cada aba e de cada diálogo (uso só pelo teclado), sem ficar
+/// preso em nenhum. O nome de cada campo é conferido pelo `every_field_has_a_name` e pelo próprio kittest.
+#[test]
+fn tab_reaches_every_control() {
+    let all = tab_setups().into_iter().chain(dialog_setups());
+    let mut problems = Vec::new();
+    for (name, setup) in all {
+        let mut app = loaded("tab-reach", Prefs::new("en", ThemeMode::Light));
+        setup(&mut app);
+        let mut harness = harness(app);
+        harness.run_steps(4);
+        for finding in craft_a11y::not_reached_by_tab(&mut harness, &craft_a11y::Options::default()) {
+            problems.push(format!("{name}: {finding}"));
+        }
+    }
+    assert!(problems.is_empty(), "o Tab não chega em: {problems:#?}");
+}
+
 /// A barra de cima e a paleta cabem na largura mínima, com a lista cheia por baixo.
 #[test]
 fn the_bar_and_the_palette_fit_the_narrow_window_over_content() {
