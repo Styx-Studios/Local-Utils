@@ -133,13 +133,16 @@ pub fn load_from(path: &Path) -> Prefs {
 }
 
 pub fn save_to(path: &Path, prefs: &Prefs) -> std::io::Result<()> {
-    write_replacing(path, &serde_json::to_vec_pretty(prefs)?)
+    write_replacing(path, &serde_json::to_vec_pretty(prefs)?, true)
 }
 
 /// Writes `bytes` in a temporary file beside `path` and renames it over: a process that ends halfway, or a full
-/// disk, leaves the old file whole. The data reaches the disk before the rename: after a power cut the name never
-/// points to a file that was not written. The settings and the history are saved with it.
-pub(crate) fn write_replacing(path: &Path, bytes: &[u8]) -> std::io::Result<()> {
+/// disk, leaves the old file whole. The settings and the history are saved with it.
+///
+/// With `to_disk` the data reaches the disk before the rename: after a power cut the name never points to a file
+/// that was not written. The settings ask for it. The history does not: it is rewritten whole at each copy, on the
+/// interface's thread, and can be hundreds of megabytes.
+pub(crate) fn write_replacing(path: &Path, bytes: &[u8], to_disk: bool) -> std::io::Result<()> {
     if let Some(dir) = path.parent() {
         std::fs::create_dir_all(dir)?;
     }
@@ -147,7 +150,7 @@ pub(crate) fn write_replacing(path: &Path, bytes: &[u8]) -> std::io::Result<()> 
     let write = || {
         let mut file = std::fs::File::create(&tmp)?;
         file.write_all(bytes)?;
-        file.sync_all()
+        if to_disk { file.sync_all() } else { Ok(()) }
     };
     let done = write().and_then(|()| std::fs::rename(&tmp, path));
     if done.is_err() {

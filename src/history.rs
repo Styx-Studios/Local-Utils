@@ -326,10 +326,10 @@ struct SaveFile {
 }
 
 /// Grava o histórico; o arquivo anterior só é substituído quando o novo está
-/// inteiro ([`crate::prefs::write_replacing`]).
+/// inteiro ([`crate::prefs::write_replacing`]). Sem esperar o disco: é regravado inteiro a cada cópia.
 pub fn save(path: &Path, h: &History) -> std::io::Result<()> {
     let file = SaveFile { version: SAVE_VERSION, entries: h.entries.clone() };
-    crate::prefs::write_replacing(path, &serde_json::to_vec(&file)?)
+    crate::prefs::write_replacing(path, &serde_json::to_vec(&file)?, false)
 }
 
 /// Lê o histórico. Ausente, ilegível, corrompido ou de versão desconhecida →
