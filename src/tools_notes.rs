@@ -43,6 +43,14 @@ impl NotesState {
     }
 }
 
+#[cfg(test)]
+impl NotesState {
+    /// The pause that the autosave waits for has passed.
+    pub(crate) fn make_due(&mut self) {
+        self.dirty_since = Some(0);
+    }
+}
+
 /// Desenha a aba Notas. `text` é `cfg.notes` (o campo edita direto).
 pub fn show(ui: &mut egui::Ui, state: &mut NotesState, text: &mut String) {
     let now = now_ms();

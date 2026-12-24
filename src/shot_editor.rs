@@ -1486,4 +1486,19 @@ mod tests {
         assert!(shot.is_unsaved(), "cropped after the save");
         std::fs::remove_dir_all(&dir).expect("temp dir");
     }
+
+    /// A capture counts as saved once it is in the clipboard, and not when the clipboard refused it. The real
+    /// clipboard isn't touched here.
+    #[test]
+    fn a_capture_is_kept_once_it_is_copied() {
+        let mut shot = Shot::new(solid(20, 20));
+        let said = copy_with(&mut shot, |_| Err("busy".into()));
+        assert!(said.starts_with('⚠'), "{said}");
+        assert!(shot.is_unsaved(), "the copy failed");
+        copy_with(&mut shot, |entry| {
+            assert!(entry.image_png.is_some());
+            Ok(())
+        });
+        assert!(!shot.is_unsaved());
+    }
 }

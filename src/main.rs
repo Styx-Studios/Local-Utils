@@ -208,4 +208,21 @@ mod tests {
         let relative = format!("{:?}", launch(craft_platform::graphics::answer_opengl_probe(), &cfg, std::path::Path::new("local-utils")));
         assert!(!relative.contains("graphics.log"), "a relative folder leaves the file wherever the app was started from: {relative}");
     }
+
+    /// A second start asks the first one to show itself and goes no further; the first asks nothing. Tried on
+    /// the function and not on the program: run without the guard, the program would open its window.
+    #[cfg(windows)]
+    #[test]
+    fn a_second_start_calls_the_first() {
+        let folder = std::env::temp_dir().join(format!("local-utils-instance-{}", history::new_id()));
+        let flag = folder.join("show.flag");
+        let first = single_instance(&folder);
+        assert!(matches!(first, Instance::First(Some(_))));
+        assert!(!flag.exists(), "the first start called itself");
+        assert!(matches!(single_instance(&folder), Instance::Second));
+        assert!(flag.exists(), "the first was not called");
+        drop(first);
+        assert!(matches!(single_instance(&folder), Instance::First(Some(_))), "the lock ends with its holder");
+        std::fs::remove_dir_all(&folder).expect("temp dir");
+    }
 }

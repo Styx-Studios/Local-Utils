@@ -136,6 +136,14 @@ pub struct Capture {
     state: Arc<Mutex<State>>,
 }
 
+#[cfg(test)]
+impl Capture {
+    /// The selection is open, with no window and no picture of the screen.
+    pub(crate) fn pretend_open(&self) {
+        self.state.lock().unwrap().open = true;
+    }
+}
+
 impl Capture {
     /// Congela a tela e abre o overlay. Erro = nada abriu (vira status no
     /// rodapé). Chamada repetida enquanto aberto é no-op.

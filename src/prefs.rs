@@ -234,4 +234,32 @@ mod tests {
         std::fs::write(&path, r#"{"language":"es","theme":"dark"}"#).expect("grava");
         assert!(load_from(&path).check_updates_at_startup);
     }
+
+    /// The settings are never written over in place: a process that ends halfway would leave half a file, which
+    /// opens as the defaults. The second name of the old file still has all of it after a save.
+    #[test]
+    fn a_save_replaces_the_file_whole() {
+        let path = scratch("whole");
+        let old = Prefs { notes: "old ".repeat(500), ..Prefs::default() };
+        save_to(&path, &old).expect("grava");
+        let other_name = path.with_file_name("old.json");
+        std::fs::hard_link(&path, &other_name).expect("a second name");
+        let new = Prefs { notes: "new".into(), ..Prefs::default() };
+        save_to(&path, &new).expect("grava");
+        assert_eq!(load_from(&path), new);
+        assert_eq!(load_from(&other_name), old, "the old file was written over");
+        assert_eq!(std::fs::read_dir(path.parent().expect("pasta")).expect("pasta").count(), 2, "nothing left behind");
+    }
+
+    /// A save that fails leaves the good file as it was.
+    #[test]
+    fn a_failed_save_keeps_the_good_file() {
+        let path = scratch("failed");
+        let good = Prefs { notes: "good".into(), ..Prefs::default() };
+        save_to(&path, &good).expect("grava");
+        // A folder where the new file is written first.
+        std::fs::create_dir(path.with_extension("json.tmp")).expect("pasta");
+        assert!(save_to(&path, &Prefs::default()).is_err());
+        assert_eq!(load_from(&path), good);
+    }
 }

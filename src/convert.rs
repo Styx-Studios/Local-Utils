@@ -677,4 +677,17 @@ mod tests {
         assert_eq!(out.file_name().and_then(|n| n.to_str()), Some("entrada.jpg"));
         std::fs::remove_dir_all(&dir).ok();
     }
+
+    /// The file being written now holds the app, also when no other waits.
+    #[test]
+    fn a_conversion_under_way_is_unfinished() {
+        let mut state = ConvertState::default();
+        assert!(!state.has_unfinished());
+        let (tx, rx) = std::sync::mpsc::channel();
+        state.rx = Some(rx);
+        assert!(state.has_unfinished());
+        tx.send(Event::Finished).unwrap();
+        state.poll();
+        assert!(!state.has_unfinished());
+    }
 }

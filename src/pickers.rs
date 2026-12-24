@@ -44,6 +44,14 @@ pub(crate) struct Pickers {
     done: Arc<Mutex<Vec<Picked>>>,
 }
 
+#[cfg(test)]
+impl Pickers {
+    /// A file dialog is open, with no dialog.
+    pub(crate) fn pretend_open(&self) {
+        self.showing.store(true, Ordering::SeqCst);
+    }
+}
+
 impl Pickers {
     /// Um seletor está aberto (ou a resposta ainda espera o frame)?
     pub(crate) fn busy(&self) -> bool {

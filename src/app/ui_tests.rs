@@ -7,6 +7,7 @@ use std::sync::mpsc::channel;
 
 use crate::prefs::Prefs;
 use craft_icons::ThemeMode;
+use craft_update::updater::Action;
 use egui::accesskit::{Role, Toggled};
 use egui_kittest::Harness;
 use egui_kittest::kittest::{NodeT, Queryable};
@@ -730,6 +731,8 @@ fn an_update_waits_for_what_a_close_would_lose() {
             app.open_settings();
             app.options.draft_alarm_sound("C:/sounds/bell.wav");
         }),
+        ("the selection of a capture", |app| app.capture.pretend_open()),
+        ("an open file dialog", |app| app.pickers.pretend_open()),
         ("a capture never saved", |app| app.shot = Some(shot())),
         ("an image waiting to be converted", |app| app.convert.enqueue([png("holds")])),
         ("an entry about to be pasted", |app| app.popup_paste = Some(1)),
@@ -776,4 +779,99 @@ fn png(name: &str) -> PathBuf {
     let path = dir.join("image.png");
     image::RgbaImage::from_pixel(8, 8, image::Rgba([200, 60, 60, 255])).save(&path).expect("png");
     path
+}
+
+// ── The scratchpad on its way to the disk ────────────────────────────────────────────────────────────────────
+
+/// An app on the scratchpad with `text` typed and not saved yet.
+fn typed(name: &str, text: &str) -> Harness<'static, UtilsApp> {
+    let mut app = app(name, Prefs::new("en", ThemeMode::Light));
+    app.tab = Tab::Scratchpad;
+    let mut harness = harness(app);
+    harness.run_steps(2);
+    type_in_the_scratchpad(&mut harness, text);
+    assert!(harness.state().notes.pending());
+    harness
+}
+
+/// An autosave that fails says so, keeps the note waiting and tries again after another pause, not at each frame.
+#[test]
+fn an_autosave_that_fails_says_so_and_tries_again() {
+    let mut harness = typed("autosave-fails", "kept");
+    let file = harness.state().config_file();
+    std::fs::create_dir_all(&file).expect("temp dir");
+    harness.state_mut().notes.make_due();
+    harness.run_steps(1);
+    let app = harness.state();
+    assert!(app.status.starts_with('⚠'), "the footer says {:?}", app.status);
+    assert!(app.notes.pending(), "the note was given up");
+    assert!(!app.notes.due(crate::history::now_ms()), "it would try at each frame");
+
+    std::fs::remove_dir(&file).expect("temp dir");
+    harness.state_mut().notes.make_due();
+    harness.run_steps(1);
+    assert_eq!(harness.state().status, "saved");
+    assert!(!harness.state().notes.pending());
+    assert_eq!(crate::prefs::load_from(&file).notes, "kept");
+}
+
+/// "Exit" writes the note typed in the last second.
+#[test]
+fn exit_writes_the_note_the_autosave_still_holds() {
+    let mut harness = typed("exit-note", "last words");
+    harness.state_mut().quit = true;
+    harness.run_steps(1);
+    assert_eq!(crate::prefs::load_from(&harness.state().config_file()).notes, "last words");
+}
+
+/// One turn of the update card, with `answer` in the place of the real card's. Returns what the card was told
+/// about closing the app, and whether the window was asked to close.
+fn update_step(app: &mut UtilsApp, answer: Action) -> (bool, bool) {
+    let ctx = egui::Context::default();
+    let mut answer = Some(answer);
+    let mut told = None;
+    let output = ctx.run_ui(egui::RawInput::default(), |ui| {
+        if let Some(answer) = answer.take() {
+            app.update_step(ui.ctx(), |_, _, can_close| {
+                told = Some(can_close);
+                answer
+            });
+        }
+    });
+    let asked = output.viewport_output.values().any(|view| view.commands.contains(&egui::ViewportCommand::Close));
+    #[cfg(windows)]
+    assert_eq!(app.allow_close, asked, "a close that only hides the window, or an X that closes the app");
+    (told.expect("the card was asked"), asked)
+}
+
+/// The card hears that the app can't close while something would be lost, and only `Close` closes it.
+#[test]
+fn the_update_card_knows_whether_the_app_can_close() {
+    let mut app = app("update-card", Prefs::new("en", ThemeMode::Light));
+    assert_eq!(update_step(&mut app, Action::None), (true, false));
+    app.popup_paste = Some(1);
+    assert_eq!(update_step(&mut app, Action::None), (false, false));
+    app.popup_paste = None;
+    assert_eq!(update_step(&mut app, Action::Close), (true, true));
+}
+
+/// The close of an update writes the note typed in the last second.
+#[test]
+fn the_close_of_an_update_writes_the_note() {
+    let mut harness = typed("update-note", "last words");
+    assert_eq!(update_step(harness.state_mut(), Action::Close), (true, true));
+    assert_eq!(crate::prefs::load_from(&harness.state().config_file()).notes, "last words");
+    assert!(!harness.state().notes.pending());
+}
+
+/// When the note can't be written, the update doesn't close the app: the note is only in it.
+#[test]
+fn an_update_does_not_close_over_a_note_it_could_not_write() {
+    let mut harness = typed("update-note-fails", "kept");
+    let file = harness.state().config_file();
+    std::fs::create_dir_all(&file).expect("temp dir");
+    assert_eq!(update_step(harness.state_mut(), Action::Close), (true, false));
+    let app = harness.state();
+    assert!(app.notes.pending());
+    assert!(app.status.starts_with('⚠'), "the footer says {:?}", app.status);
 }
