@@ -643,6 +643,12 @@ impl eframe::App for UtilsApp {
             eframe::SessionEndPhase::Cancelled => {}
         }
     }
+
+    /// The window closed for good. Where there is no tray, its X comes straight here; the other closes that get
+    /// here wrote the note already, and then this writes nothing. The history is saved at each change.
+    fn on_exit(&mut self) {
+        self.write_pending_notes();
+    }
 }
 
 impl UtilsApp {

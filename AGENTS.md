@@ -65,10 +65,10 @@ changing anything:** the rules below are the summary, not the whole.
   A new form, draft or running job that a close would lose goes into
   `holds_unsaved_work`, with its line in the test of that function. `on_session_end` (Windows signing out or
   shutting down) writes the scratchpad text the autosave still holds; it opens no dialog, waits for no thread and
-  must not panic (release builds abort). The two Exits (tray, palette) write with `save_before_exit`. A note that
-  can't be written keeps the app open when an update asks for the close, not when the person does. What each close
-  still loses is in `ROADMAP.md`, Decisions
-- `config.json` and `history.json` are written with `prefs::write_replacing` (temporary file and rename), never in
+  must not panic (release builds abort). The two Exits (tray, palette) write with `save_before_exit`, and `on_exit`
+  writes the note when the window's X closes the app (no tray). A note that can't be written keeps the app open when
+  an update asks for the close, not when the person does. What each close still loses is in `ROADMAP.md`, Decisions
+- `config.json` and `history.json` are written with `prefs::write_replacing` (temporary file, sync, rename), never in
   place
 - `src/main.rs`, `single_instance` (Windows): tested as a function. No test runs the program without an argument: with
   the guard broken it would open its window
