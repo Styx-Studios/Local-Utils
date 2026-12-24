@@ -877,3 +877,16 @@ fn an_update_does_not_close_over_a_note_it_could_not_write() {
     assert!(app.notes.pending());
     assert!(app.status.starts_with('⚠'), "the footer says {:?}", app.status);
 }
+
+/// Without a tray, the window's X closes the app, and goes through no Exit: the note is written on the way out. A
+/// close that wrote it already writes nothing more.
+#[test]
+fn closing_the_window_writes_the_note_the_autosave_still_holds() {
+    let mut harness = typed("close-note", "last words");
+    let file = harness.state().config_file();
+    eframe::App::on_exit(harness.state_mut());
+    assert_eq!(crate::prefs::load_from(&file).notes, "last words");
+    std::fs::remove_file(&file).expect("the file is there");
+    eframe::App::on_exit(harness.state_mut());
+    assert!(!file.exists(), "nothing was waiting");
+}
