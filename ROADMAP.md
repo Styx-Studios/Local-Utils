@@ -25,6 +25,10 @@ and the decisions that govern the app.
 - Temperature: best-effort — hwmon on Linux, WMI (`MSAcpi_ThermalZoneTemperature`) on Windows; the
   System tab's poll runs only with the tab visible.
 - Out of scope: built-in sync, global hotkey on Linux, background monitoring.
+- An update never closes the app over work it would lose: it waits while an edit, a new alarm, changed settings, an
+  unsaved capture, a conversion or a running clock is open.
+- When Windows signs out or shuts down, only the scratchpad text is written: everything else is saved as it
+  changes, and an open draft (edit, alarm, settings, capture) is dropped without asking.
 - Clipboard listener: `AddClipboardFormatListener` on Windows (Linux is a stub today); planned:
   XFixes on X11 and data-control on Wayland.
 - Global hotkey (opening the clipboard): crate `global-hotkey`, default `win+alt+v`.

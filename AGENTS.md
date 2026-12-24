@@ -53,6 +53,18 @@ changing anything:** the rules below are the summary, not the whole.
 ## Structure
 - `src/` — app (boot, tabs, updater; `src/pickers.rs`: async native picker via
   rfd + pollster, XDG portal on Linux)
+- `src/main.rs`: the first statement of `main` is `let opengl = craft_platform::graphics::answer_opengl_probe();`,
+  and nothing goes before it: to try the OpenGL driver, the app starts a copy of itself, and that copy runs
+  whatever comes first (the single-instance lock would call the window of the open app).
+  `main_answers_the_opengl_probe_first` refuses anything else there, and `tests/opengl_probe_copy.rs` (Windows)
+  runs the program as that copy. The window opens through `craft_platform::graphics::Launch` (`launch()`), never
+  `eframe::run_native`: backends, second start, translated message when nothing opens, and `graphics.log` in the
+  settings folder. The interface language is set there, before the window exists
+- `src/app.rs`, closing: the updater closes the app without asking, so it is drawn with
+  `show_if(ctx, !self.holds_unsaved_work())`. A new form, draft or running job that a close would lose goes into
+  `holds_unsaved_work`, with its line in the test of that function. `on_session_end` (Windows signing out or
+  shutting down) writes the scratchpad text the autosave still holds; it opens no dialog, waits for no thread and
+  must not panic (release builds abort)
 - `src/i18n.rs` (craft-i18n, `tr("English")`, language per thread), `src/prefs.rs` (config.json: language, theme, shortcuts,
   alarms, notes) and `src/theme.rs` (tokens + `craft_icons::ThemeMode`)
 - Suite shell = `src/app/shell.rs` + craft-icons + craft-palette + craft-desktop-theme

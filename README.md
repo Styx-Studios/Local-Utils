@@ -41,7 +41,7 @@ only when you open it.
   speed. *Dev tools*: Base64, URL percent-encoding, SHA-256 and MD5, UUID v4, and ISO date to and from Unix
   epoch. Copying a result adds it to the clipboard history.
 - **Scratchpad.** One multiline note for the thing you have to paste somewhere; it is saved a second after you
-  stop typing.
+  stop typing, and when Windows signs out or shuts down.
 - **Colour.** Hex, RGB and HSL fields for the same colour, an eyedropper that magnifies the screen under the
   cursor (click picks, `Esc` cancels), and the colours you used recently.
 - **Convert.** A queue of images, dropped on the window or picked from disk, converted to PNG, JPEG (quality
@@ -71,6 +71,8 @@ missing is in the [roadmap](ROADMAP.md).
   a licence we can ship, so it is never a target.
 - **Settings (including the global shortcuts and the list of excluded executables), the alarms, the scratchpad
   text and the recent colours** live in `config.json`, next to the history.
+- **`graphics.log`**, in the same folder, says how the last start drew the window: the graphics cards, their drivers
+  and any graphics error. It is written over at each start and sent nowhere; attach it if the window does not open.
 
 The history is not encrypted: it is a plain JSON file with what you copied. Copies made by the executables
 listed in the settings are not recorded — password managers are in that list by default.
@@ -112,8 +114,9 @@ Security notes, all checkable in this repository:
 
 ## Download
 
-Windows 10/11 (x64): `.msi` per-machine installer (into `Program Files`, with Start Menu and Desktop shortcuts)
-or a portable `.zip`. Linux (x86_64): `.AppImage`, `.deb`, `.rpm`, an Arch `.pkg.tar.zst` or a plain `.tar.gz`.
+Windows: `.msi` per-machine installer (into `Program Files`, with Start Menu and Desktop shortcuts) or a portable
+`.zip`. It needs Windows 10 version 1709 or later, 64-bit; without DirectX 12 and without OpenGL 3.3, the window is
+drawn by the CPU. Linux (x86_64): `.AppImage`, `.deb`, `.rpm`, an Arch `.pkg.tar.zst` or a plain `.tar.gz`.
 All in [Releases](https://github.com/Styx-Studios/Local-Utils/releases/latest). macOS is not published.
 
 Each release has a `SHA256SUMS.txt` with the SHA-256 of every file. To check a download, compare
