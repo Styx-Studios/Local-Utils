@@ -372,6 +372,8 @@ struct Moving {
 pub struct Shot {
     base: RgbaImage,
     edits: Edits,
+    /// The annotations and the crop of the last image saved or copied; `None` = never.
+    kept: Option<(Vec<Annotation>, Option<Rect>)>,
     tool: Tool,
     /// Anotação selecionada (só existe com `Tool::Select`).
     selected: Option<usize>,
@@ -401,6 +403,7 @@ impl Shot {
         Self {
             base,
             edits: Edits::default(),
+            kept: None,
             tool: Tool::Select,
             selected: None,
             moving: None,
@@ -417,6 +420,16 @@ impl Shot {
             drag: None,
             pressing: false,
         }
+    }
+
+    /// The capture as it is now was neither saved nor copied.
+    pub fn is_unsaved(&self) -> bool {
+        self.kept.as_ref().is_none_or(|(list, crop)| list != &self.edits.list || *crop != self.edits.crop)
+    }
+
+    /// The image as it is now was saved or copied.
+    fn mark_kept(&mut self) {
+        self.kept = Some((self.edits.list.clone(), self.edits.crop));
     }
 
     /// Regera a textura da prévia quando o modelo mudou.
@@ -868,7 +881,7 @@ fn commit(shot: &mut Shot, a: Pt, b: Pt) {
 
 /// Copia o resultado pro clipboard como entrada de imagem (espelho do botão
 /// "recopiar" da aba Clipboard — é o caminho mais barato de copiar imagem).
-fn copy_to_clipboard(shot: &Shot) -> String {
+fn copy_to_clipboard(shot: &mut Shot) -> String {
     let img = render(&shot.base, shot.edits.crop(), shot.edits.annotations());
     let (w, h) = img.dimensions();
     let Some(png) = history::encode_png(img.as_raw(), w, h) else {
@@ -885,7 +898,10 @@ fn copy_to_clipboard(shot: &Shot) -> String {
         image_png: Some(png),
     };
     match clipboard::write_back(&entry) {
-        Ok(()) => tr("Copied").to_string(),
+        Ok(()) => {
+            shot.mark_kept();
+            tr("Copied").to_string()
+        }
         Err(e) => format!("⚠ {}: {e}", tr("Could not copy")),
     }
 }
@@ -898,11 +914,14 @@ pub(crate) fn save_dialog() -> rfd::AsyncFileDialog {
 
 /// Renderiza o resultado (recorte + anotações) e grava o PNG no caminho
 /// escolhido. Devolve a mensagem pronta pro rodapé.
-pub(crate) fn save_to(shot: &Shot, path: &Path) -> String {
+pub(crate) fn save_to(shot: &mut Shot, path: &Path) -> String {
     let img = render(&shot.base, shot.edits.crop(), shot.edits.annotations());
     let (w, h) = img.dimensions();
     match image::save_buffer(path, img.as_raw(), w, h, image::ExtendedColorType::Rgba8) {
-        Ok(()) => tr("screenshot saved").to_string(),
+        Ok(()) => {
+            shot.mark_kept();
+            tr("screenshot saved").to_string()
+        }
         Err(e) => format!("⚠ {}: {e}", tr("Could not save the screenshot")),
     }
 }

@@ -371,6 +371,11 @@ impl ClockState {
         status
     }
 
+    /// Something here ends with the app: the form of a new alarm, or a timer, Pomodoro or stopwatch that runs.
+    pub fn has_unsaved(&self) -> bool {
+        self.alarm_open || self.timer.is_running() || self.pomo.countdown.is_running() || self.stop.is_running()
+    }
+
     /// O alarme está tocando? (o app corta o som na primeira interação)
     pub fn sound_playing(&self) -> bool {
         self.sound.playing()

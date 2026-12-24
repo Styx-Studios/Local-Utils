@@ -40,6 +40,9 @@ mod workarea;
 #[cfg(windows)]
 mod winctl;
 
+use std::{path::Path, process::ExitCode};
+
+use craft_platform::graphics::{FailureText, Launch, OpenGlProbe};
 use eframe::egui;
 
 /// O menor tamanho da janela: a largura e a altura em que `app::ui_tests` mede cada aba e diálogo
@@ -58,7 +61,12 @@ fn load_icon() -> Option<egui::IconData> {
     Some(egui::IconData { width: img.width(), height: img.height(), rgba })
 }
 
-fn main() -> eframe::Result<()> {
+fn main() -> ExitCode {
+    // First of all. Windows: `Launch` may start a copy of this program just to see whether the OpenGL driver
+    // loads; in that copy this ends the process. Whatever came before would run in the copy too: the
+    // single-instance lock below would call the window of the app that started it.
+    let opengl = craft_platform::graphics::answer_opengl_probe();
+
     // Windows: o helper de update é uma CÓPIA deste programa iniciada com
     // `--finish-update` (craft_update). Roda ANTES de tudo — inclusive da
     // guarda de instância única abaixo, que o helper não pode bloquear (ele
@@ -86,7 +94,7 @@ fn main() -> eframe::Result<()> {
         };
         if segunda {
             let _ = std::fs::write(dir.join("show.flag"), b"1");
-            return Ok(()); // a bandeja do primeiro atende a flag e mostra
+            return ExitCode::SUCCESS; // a bandeja do primeiro atende a flag e mostra
         }
         if let Ok(f) = lock {
             std::mem::forget(f); // lock vive até o processo morrer
@@ -103,12 +111,8 @@ fn main() -> eframe::Result<()> {
     if let Some(icon) = load_icon() {
         viewport = viewport.with_icon(icon);
     }
-    let mut options = eframe::NativeOptions { viewport, ..Default::default() };
-    // Before the window exists: on Windows, never Vulkan, and OpenGL only where DirectX 12 has no
-    // usable GPU (see `craft_platform::graphics`).
-    craft_platform::graphics::configure(&mut options);
-    eframe::run_native(
-        app::APP_ID,
+    let options = eframe::NativeOptions { viewport, ..Default::default() };
+    launch(opengl, &cfg, &prefs::config_dir(app::APP_ID)).run_to_exit_code(
         options,
         Box::new(move |cc| {
             // O carregador de SVG dos ícones da suíte (craft-icons).
@@ -123,6 +127,20 @@ fn main() -> eframe::Result<()> {
             Ok(Box::new(utils))
         }),
     )
+}
+
+/// How the window opens. On Windows: never Vulkan, OpenGL only where DirectX 12 has no usable GPU and its driver
+/// loads in a copy of the app, and a second start when the first finds no graphics. When nothing opens, a message
+/// says so, in the language of the settings: this sets it, for the interface as well. The record of the start's
+/// graphics goes to `settings`, the app's settings folder (the app has no log).
+fn launch(opengl: OpenGlProbe, cfg: &prefs::Prefs, settings: &Path) -> Launch {
+    i18n::set_language(&cfg.language);
+    // A relative folder (no profile in the environment) would leave the file wherever the app was started from.
+    let record = settings.is_absolute().then(|| settings.join("graphics.log"));
+    Launch::new(app::APP_ID)
+        .probe_opengl(opengl)
+        .record_in(record)
+        .failure_text(FailureText::default().translated(|source| i18n::tr_text(source).to_owned()))
 }
 
 /// Abre a página da release no navegador — ação "Download" do prompt do

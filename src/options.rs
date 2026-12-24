@@ -135,6 +135,17 @@ impl OptionsState {
         self.open && self.capturing
     }
 
+    /// The open dialog has something that only Save would keep: a draft that differs from `cfg`, the name of an
+    /// app typed and not added, or a shortcut being recorded.
+    pub fn has_unsaved(&self, cfg: &Prefs) -> bool {
+        self.open
+            && (self.capturing
+                || self.hotkey != cfg.hotkey
+                || self.exclude != cfg.exclude
+                || self.alarm_sound != cfg.alarm_sound
+                || !self.new_exclude.trim().is_empty())
+    }
+
     /// Valores prontos pro config no Salvar: atalho aparado (vazio volta ao
     /// padrão), lista normalizada — minúsculas, sem vazios e sem repetição — e
     /// o caminho do som do alarme aparado.
@@ -523,7 +534,8 @@ mod tests {
             state
         };
         assert!(!opened().has_unsaved(&cfg));
-        let changes: [(&str, fn(&mut OptionsState)); 6] = [
+        type Change = fn(&mut OptionsState);
+        let changes: [(&str, Change); 6] = [
             ("hotkey", |s| s.hotkey = "f9".into()),
             ("alarm sound", |s| s.alarm_sound = "bell.wav".into()),
             ("app removed", |s| s.exclude.clear()),

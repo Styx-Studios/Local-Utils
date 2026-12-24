@@ -88,6 +88,12 @@ impl ToolsState {
         self.sub = sub;
     }
 
+    /// Something here ends with the app (see [`ClockState::has_unsaved`]). The other panels hold only what can be
+    /// typed again.
+    pub fn has_unsaved(&self) -> bool {
+        self.clock.has_unsaved()
+    }
+
     /// O alarme está tocando? (o app corta na primeira interação)
     pub fn sound_playing(&self) -> bool {
         self.clock.sound_playing()

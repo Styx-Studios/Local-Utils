@@ -173,6 +173,11 @@ impl ConvertState {
         self.rx.is_some()
     }
 
+    /// Images still to convert, or being written now (a file cut in the middle is a broken file).
+    pub fn has_unfinished(&self) -> bool {
+        self.running() || self.waiting() > 0
+    }
+
     /// Drena o progresso do worker. Chamado no topo do frame pelo app, como o
     /// `drain_ocr`: a aba pode estar fechada e a fila continua andando.
     pub fn poll(&mut self) {

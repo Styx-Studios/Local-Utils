@@ -469,6 +469,31 @@ impl UtilsApp {
         }
     }
 
+    /// Writes now the scratchpad text that the autosave still holds. When that fails it goes on waiting.
+    fn write_pending_notes(&mut self) {
+        if !self.notes.pending() {
+            return;
+        }
+        match prefs::save_to(&self.config_file(), &self.cfg) {
+            Ok(()) => self.notes.saved(),
+            Err(e) => self.set_status(format!("⚠ {e}")),
+        }
+    }
+
+    /// Whether closing the app now would lose something the person started: an update waits for it, since the
+    /// close it asks for doesn't ask anything. Everything else is saved as it changes, except the scratchpad text
+    /// of the last second, which is written on the way out.
+    fn holds_unsaved_work(&self) -> bool {
+        self.clip_ui.is_editing()
+            || self.options.has_unsaved(&self.cfg)
+            || self.tools.has_unsaved()
+            || self.shot.as_ref().is_some_and(Shot::is_unsaved)
+            || self.capture.is_open()
+            || self.convert.has_unfinished()
+            || self.pickers.pending()
+            || self.popup_paste.is_some()
+    }
+
     /// Se a verificação do arranque roda: a opção de Configurações, ligada por padrão.
     fn wants_the_startup_update_check(prefs: &Prefs) -> bool {
         prefs.check_updates_at_startup
@@ -562,6 +587,16 @@ impl UtilsApp {
 impl eframe::App for UtilsApp {
     fn ui(&mut self, ui: &mut egui::Ui, _frame: &mut eframe::Frame) {
         self.frame(ui);
+    }
+
+    /// Windows is signing out or shutting down, and ends the process without closing the window. Only the
+    /// scratchpad has text not on disk yet: its autosave waits for a pause in the typing. The clipboard isn't read
+    /// here for a copy the frame has not seen: that waits for the program that owns it.
+    fn on_session_end(&mut self, ending: &eframe::SessionEnding) {
+        match ending.phase {
+            eframe::SessionEndPhase::Query | eframe::SessionEndPhase::Ending => self.write_pending_notes(),
+            eframe::SessionEndPhase::Cancelled => {}
+        }
     }
 }
 
@@ -843,7 +878,7 @@ impl UtilsApp {
                 pickers::Ask::Save(dialog),
                 Box::new(move |app, paths| {
                     let Some(path) = paths.first() else { return };
-                    let Some(shot) = app.shot.as_ref() else { return };
+                    let Some(shot) = app.shot.as_mut() else { return };
                     let status = shot_editor::save_to(shot, path);
                     app.set_status(status);
                 }),
@@ -961,11 +996,13 @@ impl UtilsApp {
         // Prompt de update (craft_update): por cima de tudo. "Atualizar e
         // reiniciar" pede o fechamento pelo caminho limpo (ViewportCommand::
         // Close) — o helper do craft_update instala e relança depois que o
-        // app sai.
-        match self.updater.show(ctx) {
+        // app sai. Esse fechamento não pergunta nada: com algo aberto que se perderia, ele espera.
+        let can_close = !self.holds_unsaved_work();
+        match self.updater.show_if(ctx, can_close) {
             craft_update::updater::Action::None => {}
             craft_update::updater::Action::OpenUrl(url) => crate::open_url(&url),
             craft_update::updater::Action::Close => {
+                self.write_pending_notes();
                 // Fechar de VERDADE: sem isto o X esconderia pra bandeja e o
                 // updater nunca instalaria (ele espera o processo sair).
                 #[cfg(windows)]

@@ -50,6 +50,12 @@ impl Pickers {
         self.showing.load(Ordering::SeqCst)
     }
 
+    /// A file dialog is open, or its answer still waits for the frame that acts on it. In this order: the thread
+    /// leaves the answer before it says the dialog is gone.
+    pub(crate) fn pending(&self) -> bool {
+        self.busy() || !self.done.lock().unwrap_or_else(PoisonError::into_inner).is_empty()
+    }
+
     /// Mostra `ask` sem bloquear o frame; `then` roda num frame posterior com
     /// a escolha (vazia = cancelou). `false` = já há um seletor aberto (ou a
     /// thread não subiu) — o clique é ignorado, como hoje.

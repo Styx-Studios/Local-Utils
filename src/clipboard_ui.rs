@@ -121,6 +121,11 @@ impl ClipboardUiState {
         self.cache.filter = None;
     }
 
+    /// An entry is open in the editor: what was typed there is only in memory.
+    pub fn is_editing(&self) -> bool {
+        self.edit.is_some()
+    }
+
     /// Abre o diálogo com o texto que a OCR devolveu da imagem `id`.
     #[cfg_attr(not(windows), allow(dead_code))]
     pub fn show_ocr(&mut self, _id: u128, text: String) {

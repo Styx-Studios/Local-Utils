@@ -719,21 +719,20 @@ fn a_note_the_end_of_the_session_could_not_write_still_waits() {
 /// The updater closes the app without asking: it waits for each thing a close would lose, and for nothing else.
 #[test]
 fn an_update_waits_for_what_a_close_would_lose() {
-    let shot = || crate::shot_editor::Shot::new(image::RgbaImage::from_pixel(4, 4, image::Rgba([1, 2, 3, 255])));
-    let holds: Vec<(&str, Box<dyn Fn(&mut UtilsApp)>)> = vec![
-        ("an entry being edited", Box::new(|app| app.clip_ui.open_edit(1, "draft"))),
-        ("a new alarm", Box::new(|app| app.tools.open_alarm())),
-        ("a running timer", Box::new(|app| app.tools.start_timer())),
-        (
-            "changed settings",
-            Box::new(|app| {
-                app.open_settings();
-                app.options.draft_alarm_sound("C:/sounds/bell.wav");
-            }),
-        ),
-        ("a capture never saved", Box::new(move |app| app.shot = Some(shot()))),
-        ("an image waiting to be converted", Box::new(|app| app.convert.enqueue([png("holds")]))),
-        ("an entry about to be pasted", Box::new(|app| app.popup_paste = Some(1))),
+    fn shot() -> crate::shot_editor::Shot {
+        crate::shot_editor::Shot::new(image::RgbaImage::from_pixel(4, 4, image::Rgba([1, 2, 3, 255])))
+    }
+    let holds: Vec<(&str, Setup)> = vec![
+        ("an entry being edited", |app| app.clip_ui.open_edit(1, "draft")),
+        ("a new alarm", |app| app.tools.open_alarm()),
+        ("a running timer", |app| app.tools.start_timer()),
+        ("changed settings", |app| {
+            app.open_settings();
+            app.options.draft_alarm_sound("C:/sounds/bell.wav");
+        }),
+        ("a capture never saved", |app| app.shot = Some(shot())),
+        ("an image waiting to be converted", |app| app.convert.enqueue([png("holds")])),
+        ("an entry about to be pasted", |app| app.popup_paste = Some(1)),
     ];
     for (what, set) in holds {
         let mut app = app("holds", Prefs::new("en", ThemeMode::Light));
@@ -742,12 +741,12 @@ fn an_update_waits_for_what_a_close_would_lose() {
         assert!(app.holds_unsaved_work(), "{what}");
     }
 
-    let free: Vec<(&str, Box<dyn Fn(&mut UtilsApp)>)> = vec![
-        ("settings only opened", Box::new(|app| app.open_settings())),
-        ("a QR code", Box::new(|app| app.clip_ui.open_qr("text"))),
-        ("the text of an image, read again at will", Box::new(|app| app.clip_ui.show_ocr(1, "text".into()))),
-        ("the question of Clear", Box::new(|app| app.clip_ui.open_clear())),
-        ("a file the converter can't take", Box::new(|app| app.convert.enqueue([PathBuf::from("notes.txt")]))),
+    let free: Vec<(&str, Setup)> = vec![
+        ("settings only opened", |app| app.open_settings()),
+        ("a QR code", |app| app.clip_ui.open_qr("text")),
+        ("the text of an image, read again at will", |app| app.clip_ui.show_ocr(1, "text".into())),
+        ("the question of Clear", |app| app.clip_ui.open_clear()),
+        ("a file the converter can't take", |app| app.convert.enqueue([PathBuf::from("notes.txt")])),
     ];
     for (what, set) in free {
         let mut app = app("free", Prefs::new("en", ThemeMode::Light));
