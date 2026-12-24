@@ -152,6 +152,14 @@ impl OptionsState {
     }
 }
 
+#[cfg(test)]
+impl OptionsState {
+    /// Types a path in the alarm sound field.
+    pub(crate) fn draft_alarm_sound(&mut self, path: &str) {
+        self.alarm_sound = path.to_string();
+    }
+}
+
 /// The words of the autostart switch: Windows by name where that is the system, the neutral ones
 /// elsewhere (Linux keeps the entry in `~/.config/autostart`).
 fn autostart_label() -> &'static str {
@@ -501,5 +509,38 @@ mod tests {
             assert!(!token.is_empty(), "{key:?} sem token");
             assert_eq!(pretty_token(token), token.to_ascii_uppercase(), "token {token:?} no texto legível");
         }
+    }
+
+    /// Only a draft that differs from the settings is unsaved, and only while the dialog is open. What takes
+    /// effect at once (autostart, the popup) is never a draft.
+    #[test]
+    fn only_a_changed_draft_is_unsaved() {
+        // Not in the form `saved` gives: opening the dialog alone must not count as a change.
+        let cfg = Prefs { exclude: vec!["KeePass.exe".into()], ..Prefs::default() };
+        let opened = || {
+            let mut state = OptionsState::default();
+            state.open(&cfg);
+            state
+        };
+        assert!(!opened().has_unsaved(&cfg));
+        let changes: [(&str, fn(&mut OptionsState)); 6] = [
+            ("hotkey", |s| s.hotkey = "f9".into()),
+            ("alarm sound", |s| s.alarm_sound = "bell.wav".into()),
+            ("app removed", |s| s.exclude.clear()),
+            ("app edited", |s| s.exclude[0].push('x')),
+            ("app typed and not added", |s| s.new_exclude = "vault.exe".into()),
+            ("shortcut being recorded", |s| s.capturing = true),
+        ];
+        for (what, change) in changes {
+            let mut state = opened();
+            change(&mut state);
+            assert!(state.has_unsaved(&cfg), "{what}");
+            state.open = false;
+            assert!(!state.has_unsaved(&cfg), "{what}, dialog closed");
+        }
+        let mut state = opened();
+        state.popup_mode = !state.popup_mode;
+        state.autostart = !state.autostart;
+        assert!(!state.has_unsaved(&cfg));
     }
 }

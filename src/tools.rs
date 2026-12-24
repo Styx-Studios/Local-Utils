@@ -77,6 +77,12 @@ impl ToolsState {
         self.clock.open_alarm();
     }
 
+    /// Starts the timer.
+    #[cfg(test)]
+    pub(crate) fn start_timer(&mut self) {
+        self.clock.run_timer();
+    }
+
     /// Abre uma sub-aba (a paleta de comandos).
     pub(crate) fn select(&mut self, sub: SubTab) {
         self.sub = sub;

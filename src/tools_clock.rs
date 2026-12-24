@@ -223,6 +223,10 @@ impl ClockState {
         self.mode = Mode::Alarms;
         self.alarm_open = true;
     }
+
+    pub(crate) fn run_timer(&mut self) {
+        self.timer.start(now_ms());
+    }
 }
 
 impl Default for ClockState {
@@ -962,5 +966,25 @@ mod tests {
         assert_eq!(pomo.phase, PomoPhase::Work);
         assert_eq!(pomo.cycles, 0);
         assert_eq!(pomo.countdown.remaining(0), 25 * 60_000);
+    }
+
+    /// A clock that runs is work under way; one that is stopped, paused or never started is not.
+    #[test]
+    fn only_a_running_clock_or_an_open_alarm_form_is_unsaved() {
+        let mut state = ClockState::default();
+        assert!(!state.has_unsaved());
+        state.timer.start(1);
+        assert!(state.has_unsaved(), "timer");
+        state.timer.pause(2);
+        assert!(!state.has_unsaved(), "timer paused");
+        state.pomo.countdown.start(1);
+        assert!(state.has_unsaved(), "pomodoro");
+        state.pomo.reset(2);
+        state.stop.toggle(1);
+        assert!(state.has_unsaved(), "stopwatch");
+        state.stop.toggle(2);
+        assert!(!state.has_unsaved(), "stopwatch stopped");
+        state.open_alarm();
+        assert!(state.has_unsaved(), "alarm form");
     }
 }

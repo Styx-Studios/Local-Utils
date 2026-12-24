@@ -148,3 +148,46 @@ pub(crate) fn open_url(url: &str) {
         }
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// The copy of the app that tries the OpenGL driver runs `main` down to that line, so nothing may come
+    /// before it: the single-instance lock, there, would call the window of the app that is open.
+    #[test]
+    fn main_answers_the_opengl_probe_first() {
+        assert_eq!(craft_platform::graphics::main_answers_first(include_str!("main.rs")), Ok(()));
+    }
+
+    /// Every line of the message of a window that never opens is in both catalogs.
+    #[test]
+    fn the_message_of_a_window_that_never_opens_is_translated() {
+        for code in i18n::LANGUAGES {
+            i18n::set_language(code);
+            let _ = FailureText::default().translated(|source| {
+                assert!(code == "en" || i18n::tr_text(source) != source, "{code}: no translation of {source:?}");
+                String::new()
+            });
+        }
+        i18n::set_language("en");
+    }
+
+    /// The language of the settings holds before there is a window: for the message above, the tray menu and the
+    /// first frame. The record goes to the settings folder, and nowhere without one.
+    #[test]
+    fn the_launch_speaks_the_language_of_the_settings() {
+        let folder = std::env::temp_dir().join("local-utils-launch");
+        for (code, title, clipboard) in [("pt-br", "O {app} não abriu", "Área de transferência"), ("en", "{app} could not start", "Clipboard")] {
+            let cfg = prefs::Prefs::new(code, craft_icons::ThemeMode::System);
+            let launch = format!("{:?}", launch(craft_platform::graphics::answer_opengl_probe(), &cfg, &folder));
+            assert!(launch.contains(title), "{code}: {launch}");
+            assert!(launch.contains("graphics.log"), "{launch}");
+            assert!(launch.contains("OpenGlProbe"), "{launch}");
+            assert_eq!(i18n::tr("Clipboard"), clipboard);
+        }
+        let cfg = prefs::Prefs::new("en", craft_icons::ThemeMode::System);
+        let relative = format!("{:?}", launch(craft_platform::graphics::answer_opengl_probe(), &cfg, std::path::Path::new("local-utils")));
+        assert!(!relative.contains("graphics.log"), "a relative folder leaves the file wherever the app was started from: {relative}");
+    }
+}

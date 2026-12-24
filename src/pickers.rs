@@ -84,3 +84,22 @@ impl Pickers {
         std::mem::take(&mut *self.done.lock().unwrap_or_else(PoisonError::into_inner))
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// A choice made in the file dialog is under way until the frame that acts on it.
+    #[test]
+    fn a_choice_is_pending_until_a_frame_takes_it() {
+        let pickers = Pickers::default();
+        assert!(!pickers.pending());
+        pickers.showing.store(true, Ordering::SeqCst);
+        assert!(pickers.pending(), "the dialog is open");
+        pickers.done.lock().unwrap().push(Picked { paths: Vec::new(), then: Box::new(|_, _| {}) });
+        pickers.showing.store(false, Ordering::SeqCst);
+        assert!(pickers.pending(), "answered, and not taken yet");
+        assert_eq!(pickers.take().len(), 1);
+        assert!(!pickers.pending());
+    }
+}

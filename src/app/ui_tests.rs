@@ -31,16 +31,21 @@ fn scratch(name: &str) -> PathBuf {
 /// O app inteiro, mas sem as peças do sistema: histórico vazio, sem monitor, sem bandeja, sem atalho global.
 fn app(name: &str, cfg: Prefs) -> UtilsApp {
     let (_tx, tray_rx) = channel();
-    UtilsApp::assemble(
+    let dir = scratch(name);
+    let mut app = UtilsApp::assemble(
         cfg,
-        scratch(name),
+        dir.clone(),
         History::default(),
         None,
         #[cfg(windows)]
         None,
         tray_rx,
         None,
-    )
+    );
+    // Without folders of its own, the updater takes the window lock in the real ones.
+    app.updater = craft_update::updater::Updater::new(&craft_update::suite::LOCALUTILS, super::CURRENT_VERSION)
+        .with_paths(craft_update::Paths::under(&dir.join("updater")));
+    app
 }
 
 fn harness_sized(app: UtilsApp, width: f32) -> Harness<'static, UtilsApp> {
@@ -638,4 +643,138 @@ fn review_shots() {
             }
         }
     }
+}
+
+// ── The end of the Windows session ───────────────────────────────────────────────────────────────────────────
+
+fn session(harness: &mut Harness<'_, UtilsApp>, phase: eframe::SessionEndPhase) {
+    eframe::App::on_session_end(harness.state_mut(), &eframe::SessionEnding::new(phase));
+}
+
+fn type_in_the_scratchpad(harness: &mut Harness<'_, UtilsApp>, text: &str) {
+    harness.get_by_role(Role::MultilineTextInput).focus();
+    harness.run_steps(1);
+    harness.input_mut().events.push(egui::Event::Text(text.into()));
+    harness.run_steps(1);
+}
+
+/// Windows ends the process without closing the window: the note typed since the last autosave, which waits for
+/// a pause in the typing, is written when the system says so, and again if it changed in between.
+#[test]
+fn the_end_of_the_session_writes_the_note_the_autosave_still_holds() {
+    use eframe::SessionEndPhase::{Ending, Query};
+    let mut app = app("session-end", Prefs::new("en", ThemeMode::Light));
+    app.tab = Tab::Scratchpad;
+    let mut harness = harness(app);
+    harness.run_steps(2);
+    type_in_the_scratchpad(&mut harness, "first");
+    assert!(harness.state().notes.pending(), "the autosave has not run yet");
+    let file = harness.state().config_file();
+    session(&mut harness, Query);
+    assert_eq!(crate::prefs::load_from(&file).notes, "first");
+    assert!(!harness.state().notes.pending());
+
+    type_in_the_scratchpad(&mut harness, " second");
+    session(&mut harness, Ending);
+    assert_eq!(crate::prefs::load_from(&file).notes, "first second");
+}
+
+/// With nothing waiting, no file is touched; and a session that goes on asks for nothing.
+#[test]
+fn the_end_of_the_session_writes_only_what_waits() {
+    use eframe::SessionEndPhase::{Cancelled, Ending, Query};
+    let mut app = app("session-end-idle", Prefs::new("en", ThemeMode::Light));
+    app.tab = Tab::Scratchpad;
+    let mut harness = harness(app);
+    harness.run_steps(2);
+    let file = harness.state().config_file();
+    session(&mut harness, Query);
+    session(&mut harness, Ending);
+    assert!(!file.exists(), "nothing had changed");
+    type_in_the_scratchpad(&mut harness, "later");
+    session(&mut harness, Cancelled);
+    assert!(!file.exists(), "the app goes on, and so does its autosave");
+    assert!(harness.state().notes.pending());
+}
+
+/// A write that fails keeps the note waiting, for the next phase to try again.
+#[test]
+fn a_note_the_end_of_the_session_could_not_write_still_waits() {
+    let mut app = app("session-end-fails", Prefs::new("en", ThemeMode::Light));
+    app.tab = Tab::Scratchpad;
+    // A folder in the place of the file.
+    std::fs::create_dir_all(app.config_file()).expect("temp dir");
+    let mut harness = harness(app);
+    harness.run_steps(2);
+    type_in_the_scratchpad(&mut harness, "kept");
+    session(&mut harness, eframe::SessionEndPhase::Query);
+    assert!(harness.state().notes.pending());
+    std::fs::remove_dir(harness.state().config_file()).expect("temp dir");
+    session(&mut harness, eframe::SessionEndPhase::Ending);
+    assert_eq!(crate::prefs::load_from(&harness.state().config_file()).notes, "kept");
+}
+
+// ── What an update waits for ─────────────────────────────────────────────────────────────────────────────────
+
+/// The updater closes the app without asking: it waits for each thing a close would lose, and for nothing else.
+#[test]
+fn an_update_waits_for_what_a_close_would_lose() {
+    let shot = || crate::shot_editor::Shot::new(image::RgbaImage::from_pixel(4, 4, image::Rgba([1, 2, 3, 255])));
+    let holds: Vec<(&str, Box<dyn Fn(&mut UtilsApp)>)> = vec![
+        ("an entry being edited", Box::new(|app| app.clip_ui.open_edit(1, "draft"))),
+        ("a new alarm", Box::new(|app| app.tools.open_alarm())),
+        ("a running timer", Box::new(|app| app.tools.start_timer())),
+        (
+            "changed settings",
+            Box::new(|app| {
+                app.open_settings();
+                app.options.draft_alarm_sound("C:/sounds/bell.wav");
+            }),
+        ),
+        ("a capture never saved", Box::new(move |app| app.shot = Some(shot()))),
+        ("an image waiting to be converted", Box::new(|app| app.convert.enqueue([png("holds")]))),
+        ("an entry about to be pasted", Box::new(|app| app.popup_paste = Some(1))),
+    ];
+    for (what, set) in holds {
+        let mut app = app("holds", Prefs::new("en", ThemeMode::Light));
+        assert!(!app.holds_unsaved_work(), "a fresh app holds nothing");
+        set(&mut app);
+        assert!(app.holds_unsaved_work(), "{what}");
+    }
+
+    let free: Vec<(&str, Box<dyn Fn(&mut UtilsApp)>)> = vec![
+        ("settings only opened", Box::new(|app| app.open_settings())),
+        ("a QR code", Box::new(|app| app.clip_ui.open_qr("text"))),
+        ("the text of an image, read again at will", Box::new(|app| app.clip_ui.show_ocr(1, "text".into()))),
+        ("the question of Clear", Box::new(|app| app.clip_ui.open_clear())),
+        ("a file the converter can't take", Box::new(|app| app.convert.enqueue([PathBuf::from("notes.txt")]))),
+    ];
+    for (what, set) in free {
+        let mut app = app("free", Prefs::new("en", ThemeMode::Light));
+        set(&mut app);
+        assert!(!app.holds_unsaved_work(), "{what}");
+    }
+}
+
+/// Settings closed without saving are given up, and hold nothing.
+#[test]
+fn settings_that_were_closed_hold_nothing() {
+    let mut app = app("closed-settings", Prefs::new("en", ThemeMode::Light));
+    app.open_settings();
+    app.options.draft_alarm_sound("C:/sounds/bell.wav");
+    let mut harness = harness(app);
+    harness.run_steps(2);
+    assert!(harness.state().holds_unsaved_work());
+    press(&mut harness, egui::Key::Escape, egui::Modifiers::NONE);
+    assert!(!harness.state().options.is_open());
+    assert!(!harness.state().holds_unsaved_work());
+}
+
+/// A small PNG in a folder of the test.
+fn png(name: &str) -> PathBuf {
+    let dir = scratch(name);
+    std::fs::create_dir_all(&dir).expect("temp dir");
+    let path = dir.join("image.png");
+    image::RgbaImage::from_pixel(8, 8, image::Rgba([200, 60, 60, 255])).save(&path).expect("png");
+    path
 }

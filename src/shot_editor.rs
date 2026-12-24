@@ -1446,4 +1446,25 @@ mod tests {
         assert!(!edits.remove(9), "índice fora da lista não faz nada");
         assert_eq!(edits.annotations().len(), 2);
     }
+
+    /// A capture counts as saved while it is what the file has: not before, not after another annotation, and
+    /// again once that is undone. A save that failed changes nothing.
+    #[test]
+    fn a_capture_is_unsaved_until_the_file_has_it() {
+        let dir = std::env::temp_dir().join(format!("local-utils-shot-{}", history::new_id()));
+        std::fs::create_dir_all(&dir).expect("temp dir");
+        let mut shot = Shot::new(solid(20, 20));
+        assert!(shot.is_unsaved(), "a new capture");
+        save_to(&mut shot, &dir.join("no-such-folder").join("shot.png"));
+        assert!(shot.is_unsaved(), "the save failed");
+        save_to(&mut shot, &dir.join("shot.png"));
+        assert!(!shot.is_unsaved());
+        shot.edits.push(Annotation::Pixelate { rect: Rect { x: 1, y: 1, w: 5, h: 5 }, forca: 4 });
+        assert!(shot.is_unsaved(), "annotated after the save");
+        assert!(shot.edits.undo());
+        assert!(!shot.is_unsaved(), "back to what the file has");
+        shot.edits.set_crop(Some(Rect { x: 0, y: 0, w: 5, h: 5 }));
+        assert!(shot.is_unsaved(), "cropped after the save");
+        std::fs::remove_dir_all(&dir).expect("temp dir");
+    }
 }
