@@ -22,8 +22,9 @@ pub struct NotesState {
 }
 
 impl NotesState {
-    /// Marca que o texto mudou (chamado a cada edição do campo).
-    fn touch(&mut self, now: u64) {
+    /// Marca que o texto mudou (a cada edição do campo), ou que a gravação
+    /// falhou: o prazo do autosave recomeça em `now`.
+    pub(crate) fn touch(&mut self, now: u64) {
         self.dirty_since = Some(now);
     }
 

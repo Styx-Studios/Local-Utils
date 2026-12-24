@@ -167,11 +167,11 @@ impl UtilsApp {
         }
     }
 
-    /// Encerra DE VERDADE (o X da janela só esconde na bandeja): grava o histórico e fecha pelo caminho limpo,
-    /// o mesmo do updater.
+    /// Encerra DE VERDADE (o X da janela só esconde na bandeja): grava o que falta e fecha pelo caminho
+    /// limpo, o mesmo do updater. Fecha também quando a gravação falha: quem pediu foi a pessoa.
     pub(crate) fn quit_for_real(&mut self, ctx: &egui::Context) {
         self.quit = false;
-        self.save_history();
+        self.save_before_exit();
         #[cfg(windows)]
         {
             self.allow_close = true;

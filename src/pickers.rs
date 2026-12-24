@@ -75,7 +75,7 @@ impl Pickers {
         let showing = self.showing.clone();
         let done = self.done.clone();
         let ctx = ctx.clone(); // Arc interno: barato; a thread exige 'static
-        std::thread::Builder::new()
+        let started = std::thread::Builder::new()
             .name("file-picker".into())
             .spawn(move || {
                 let paths = pollster::block_on(async {
@@ -89,7 +89,12 @@ impl Pickers {
                 showing.store(false, Ordering::SeqCst);
                 ctx.request_repaint(); // acorda o frame que consome a resposta
             })
-            .is_ok()
+            .is_ok();
+        if !started {
+            // No dialog is coming: neither the next click nor an update waits for it.
+            self.showing.store(false, Ordering::SeqCst);
+        }
+        started
     }
 
     /// Escolhas prontas — o frame que consome limpa a fila. A closure recebe

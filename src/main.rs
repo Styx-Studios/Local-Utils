@@ -83,21 +83,9 @@ fn main() -> ExitCode {
     // instância (e segunda bandeja) em vez de acordar a que já existe.
     #[cfg(windows)]
     {
-        let dir = prefs::config_dir(app::APP_ID);
-        let _ = std::fs::create_dir_all(&dir);
-        let lock = std::fs::OpenOptions::new().create(true).write(true).truncate(false).open(dir.join("instance.lock"));
-        let segunda = match &lock {
-            Ok(f) => f.try_lock().is_err(),
-            // Sem conseguir abrir o lock: segue SEM guarda — melhor rodar
-            // sem single-instance do que não rodar.
-            Err(_) => false,
-        };
-        if segunda {
-            let _ = std::fs::write(dir.join("show.flag"), b"1");
-            return ExitCode::SUCCESS; // a bandeja do primeiro atende a flag e mostra
-        }
-        if let Ok(f) = lock {
-            std::mem::forget(f); // lock vive até o processo morrer
+        match single_instance(&prefs::config_dir(app::APP_ID)) {
+            Instance::Second => return ExitCode::SUCCESS,    // a bandeja do primeiro atende a flag e mostra
+            Instance::First(lock) => std::mem::forget(lock), // lock vive até o processo morrer
         }
     }
 
@@ -127,6 +115,30 @@ fn main() -> ExitCode {
             Ok(Box::new(utils))
         }),
     )
+}
+
+/// What a start of the app finds.
+#[cfg(windows)]
+enum Instance {
+    /// No other is running. The lock lasts as long as the file is open; `None` when it can't be opened, and the
+    /// app runs unguarded, which is better than not running.
+    First(Option<std::fs::File>),
+    /// Another holds the lock, and was asked to show itself.
+    Second,
+}
+
+/// Takes the single-instance lock in `dir`, the settings folder, or calls the instance that has it.
+#[cfg(windows)]
+fn single_instance(dir: &Path) -> Instance {
+    let _ = std::fs::create_dir_all(dir);
+    let Ok(lock) = std::fs::OpenOptions::new().create(true).write(true).truncate(false).open(dir.join("instance.lock")) else {
+        return Instance::First(None);
+    };
+    if lock.try_lock().is_ok() {
+        return Instance::First(Some(lock));
+    }
+    let _ = std::fs::write(dir.join("show.flag"), b"1");
+    Instance::Second
 }
 
 /// How the window opens. On Windows: never Vulkan, OpenGL only where DirectX 12 has no usable GPU and its driver

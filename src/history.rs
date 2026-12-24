@@ -325,21 +325,11 @@ struct SaveFile {
     entries: Vec<Entry>,
 }
 
-/// Grava o histórico com tmp + rename (atômico em Windows e Unix). O arquivo
-/// anterior é substituído só quando o novo está inteiro no disco.
+/// Grava o histórico; o arquivo anterior só é substituído quando o novo está
+/// inteiro ([`crate::prefs::write_replacing`]).
 pub fn save(path: &Path, h: &History) -> std::io::Result<()> {
     let file = SaveFile { version: SAVE_VERSION, entries: h.entries.clone() };
-    let bytes = serde_json::to_vec(&file)?;
-    if let Some(dir) = path.parent() {
-        std::fs::create_dir_all(dir)?;
-    }
-    let tmp = path.with_extension("json.tmp");
-    std::fs::write(&tmp, &bytes)?;
-    if let Err(e) = std::fs::rename(&tmp, path) {
-        let _ = std::fs::remove_file(&tmp);
-        return Err(e);
-    }
-    Ok(())
+    crate::prefs::write_replacing(path, &serde_json::to_vec(&file)?)
 }
 
 /// Lê o histórico. Ausente, ilegível, corrompido ou de versão desconhecida →

@@ -882,6 +882,11 @@ fn commit(shot: &mut Shot, a: Pt, b: Pt) {
 /// Copia o resultado pro clipboard como entrada de imagem (espelho do botão
 /// "recopiar" da aba Clipboard — é o caminho mais barato de copiar imagem).
 fn copy_to_clipboard(shot: &mut Shot) -> String {
+    copy_with(shot, clipboard::write_back)
+}
+
+/// [`copy_to_clipboard`], with what writes the entry given (the tests leave the real clipboard alone).
+fn copy_with(shot: &mut Shot, write: impl FnOnce(&Entry) -> Result<(), String>) -> String {
     let img = render(&shot.base, shot.edits.crop(), shot.edits.annotations());
     let (w, h) = img.dimensions();
     let Some(png) = history::encode_png(img.as_raw(), w, h) else {
@@ -897,7 +902,7 @@ fn copy_to_clipboard(shot: &mut Shot) -> String {
         thumb_png: history::make_thumb(img.as_raw(), w, h, history::THUMB_MAX),
         image_png: Some(png),
     };
-    match clipboard::write_back(&entry) {
+    match write(&entry) {
         Ok(()) => {
             shot.mark_kept();
             tr("Copied").to_string()

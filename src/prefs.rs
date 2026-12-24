@@ -132,10 +132,22 @@ pub fn load_from(path: &Path) -> Prefs {
 }
 
 pub fn save_to(path: &Path, prefs: &Prefs) -> std::io::Result<()> {
+    write_replacing(path, &serde_json::to_vec_pretty(prefs)?)
+}
+
+/// Writes `bytes` in a temporary file beside `path` and renames it over: a process that ends halfway, or a full
+/// disk, leaves the old file whole. The settings and the history are saved with it.
+pub(crate) fn write_replacing(path: &Path, bytes: &[u8]) -> std::io::Result<()> {
     if let Some(dir) = path.parent() {
         std::fs::create_dir_all(dir)?;
     }
-    std::fs::write(path, serde_json::to_string_pretty(prefs)?)
+    let tmp = path.with_extension("json.tmp");
+    let done = std::fs::write(&tmp, bytes).and_then(|()| std::fs::rename(&tmp, path));
+    if done.is_err() {
+        // What is left of the new file is of no use; the error to tell is the one above.
+        let _ = std::fs::remove_file(&tmp);
+    }
+    done
 }
 
 impl Prefs {

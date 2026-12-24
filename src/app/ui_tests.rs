@@ -830,7 +830,7 @@ fn update_step(app: &mut UtilsApp, answer: Action) -> (bool, bool) {
     let ctx = egui::Context::default();
     let mut answer = Some(answer);
     let mut told = None;
-    let output = ctx.run_ui(egui::RawInput::default(), |ui| {
+    let mut output = ctx.run_ui(egui::RawInput::default(), |ui| {
         if let Some(answer) = answer.take() {
             app.update_step(ui.ctx(), |_, _, can_close| {
                 told = Some(can_close);
@@ -838,6 +838,8 @@ fn update_step(app: &mut UtilsApp, answer: Action) -> (bool, bool) {
             });
         }
     });
+    // Nothing paints here.
+    output.textures_delta.clear();
     let asked = output.viewport_output.values().any(|view| view.commands.contains(&egui::ViewportCommand::Close));
     #[cfg(windows)]
     assert_eq!(app.allow_close, asked, "a close that only hides the window, or an X that closes the app");

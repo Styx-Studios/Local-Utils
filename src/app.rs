@@ -11,6 +11,7 @@ use std::sync::mpsc::Receiver;
 
 use crate::i18n::tr;
 use crate::prefs::{self, Prefs};
+use craft_update::updater::{Action, Updater};
 use eframe::egui;
 
 use crate::autostart;
@@ -36,6 +37,9 @@ mod shell;
 #[cfg(test)]
 mod ui_tests;
 
+/// Also the name of the settings folder. `tests/opengl_probe_copy.rs` repeats it as `SETTINGS`, since a test in
+/// `tests/` sees nothing of a program with no library: change both. With a different name there, the test would
+/// hold a lock the app never looks at.
 pub const APP_ID: &str = "local-utils";
 const CURRENT_VERSION: &str = env!("CARGO_PKG_VERSION");
 /// Quanto tempo um status de ação fica no rodapé ("Copiado ✓", "Desafixado"…).
@@ -88,7 +92,7 @@ pub struct UtilsApp {
     update_note: Option<String>,
     /// Verificação e instalação de atualização (craft_update): check no
     /// arranque/pedido, prompt egui próprio e self-update em thread própria.
-    updater: craft_update::updater::Updater,
+    updater: Updater,
     /// Seletor nativo async (src/pickers.rs): a resposta chega num frame
     /// posterior, como closure — cada fluxo tem a sua continuação.
     pickers: pickers::Pickers,
@@ -227,7 +231,7 @@ impl UtilsApp {
             tab: Tab::Clipboard,
             last_seq: 0,
             update_note: None,
-            updater: craft_update::updater::Updater::new(&craft_update::suite::LOCALUTILS, CURRENT_VERSION),
+            updater: Updater::new(&craft_update::suite::LOCALUTILS, CURRENT_VERSION),
             pickers: pickers::Pickers::default(),
             history,
             clip_ui: ClipboardUiState::default(),
@@ -287,7 +291,7 @@ impl UtilsApp {
         ctx.request_repaint_after(std::time::Duration::from_millis(STATUS_TTL_MS - idade));
     }
 
-    /// Drena a bandeja. "Sair" encerra DE VERDADE: salva o histórico e mata o
+    /// Drena a bandeja. "Sair" encerra DE VERDADE: grava o que falta e mata o
     /// processo (o `ViewportCommand::Close` passaria pelo X, que esconde).
     fn drain_tray(&mut self, ctx: &egui::Context) {
         while let Ok(cmd) = self.tray_rx.try_recv() {
@@ -295,7 +299,7 @@ impl UtilsApp {
                 TrayCmd::Show => ctx.request_repaint(),
                 TrayCmd::Quit => {
                     // Gravação atômica antes de derrubar: o exit não roda Drop.
-                    self.save_history();
+                    self.save_before_exit();
                     // Nem o da bandeja: soltá-la aqui tira o ícone da barra (sem isso ele fica
                     // lá até o mouse passar por cima).
                     #[cfg(windows)]
@@ -469,14 +473,53 @@ impl UtilsApp {
         }
     }
 
-    /// Writes now the scratchpad text that the autosave still holds. When that fails it goes on waiting.
-    fn write_pending_notes(&mut self) {
+    /// Writes now the scratchpad text that the autosave still holds; true when none is left waiting. When it
+    /// fails the footer says why, and the autosave tries again after another pause.
+    fn write_pending_notes(&mut self) -> bool {
         if !self.notes.pending() {
-            return;
+            return true;
         }
         match prefs::save_to(&self.config_file(), &self.cfg) {
-            Ok(()) => self.notes.saved(),
-            Err(e) => self.set_status(format!("⚠ {e}")),
+            Ok(()) => {
+                self.notes.saved();
+                true
+            }
+            Err(e) => {
+                self.notes.touch(history::now_ms());
+                self.set_status(format!("⚠ {e}"));
+                false
+            }
+        }
+    }
+
+    /// What the two Exits, the tray's and the palette's, write before the app ends.
+    fn save_before_exit(&mut self) {
+        self.save_history();
+        self.write_pending_notes();
+    }
+
+    /// The update card for this frame (`show` is [`Updater::show_if`]), and what it asks for. The close it asks
+    /// for asks the person nothing, so it waits while something would be lost.
+    ///
+    /// A note that can't be written keeps the app open. The updater asks for the close only once: from there its
+    /// strip goes on saying that the update waits for the app to close, which is up to the person.
+    fn update_step(&mut self, ctx: &egui::Context, show: impl FnOnce(&mut Updater, &egui::Context, bool) -> Action) {
+        let can_close = !self.holds_unsaved_work();
+        match show(&mut self.updater, ctx, can_close) {
+            Action::None => {}
+            Action::OpenUrl(url) => crate::open_url(&url),
+            Action::Close => {
+                if !self.write_pending_notes() {
+                    return;
+                }
+                // Fechar de VERDADE: sem isto o X esconderia pra bandeja e o
+                // updater nunca instalaria (ele espera o processo sair).
+                #[cfg(windows)]
+                {
+                    self.allow_close = true;
+                }
+                ctx.send_viewport_cmd(egui::ViewportCommand::Close);
+            }
         }
     }
 
@@ -594,7 +637,9 @@ impl eframe::App for UtilsApp {
     /// here for a copy the frame has not seen: that waits for the program that owns it.
     fn on_session_end(&mut self, ending: &eframe::SessionEnding) {
         match ending.phase {
-            eframe::SessionEndPhase::Query | eframe::SessionEndPhase::Ending => self.write_pending_notes(),
+            eframe::SessionEndPhase::Query | eframe::SessionEndPhase::Ending => {
+                self.write_pending_notes();
+            }
             eframe::SessionEndPhase::Cancelled => {}
         }
     }
@@ -686,11 +731,10 @@ impl UtilsApp {
         // (trocar de aba no meio da digitação não pode deixar o texto só na
         // memória).
         let now = history::now_ms();
-        if self.notes.due(now) {
-            self.save_config();
-            self.notes.saved();
+        if self.notes.due(now) && self.write_pending_notes() {
             self.set_status(tr("saved").to_string());
-        } else if self.notes.pending() {
+        }
+        if self.notes.pending() {
             ctx.request_repaint_after(std::time::Duration::from_millis(250));
         }
 
@@ -996,21 +1040,7 @@ impl UtilsApp {
         // Prompt de update (craft_update): por cima de tudo. "Atualizar e
         // reiniciar" pede o fechamento pelo caminho limpo (ViewportCommand::
         // Close) — o helper do craft_update instala e relança depois que o
-        // app sai. Esse fechamento não pergunta nada: com algo aberto que se perderia, ele espera.
-        let can_close = !self.holds_unsaved_work();
-        match self.updater.show_if(ctx, can_close) {
-            craft_update::updater::Action::None => {}
-            craft_update::updater::Action::OpenUrl(url) => crate::open_url(&url),
-            craft_update::updater::Action::Close => {
-                self.write_pending_notes();
-                // Fechar de VERDADE: sem isto o X esconderia pra bandeja e o
-                // updater nunca instalaria (ele espera o processo sair).
-                #[cfg(windows)]
-                {
-                    self.allow_close = true;
-                }
-                ctx.send_viewport_cmd(egui::ViewportCommand::Close);
-            }
-        }
+        // app sai. Ver `update_step`.
+        self.update_step(ctx, Updater::show_if);
     }
 }
