@@ -25,10 +25,16 @@ and the decisions that govern the app.
 - Temperature: best-effort — hwmon on Linux, WMI (`MSAcpi_ThermalZoneTemperature`) on Windows; the
   System tab's poll runs only with the tab visible.
 - Out of scope: built-in sync, global hotkey on Linux, background monitoring.
-- An update never closes the app over work it would lose: it waits while an edit, a new alarm, changed settings, an
-  unsaved capture, a conversion or a running clock is open.
-- When Windows signs out or shuts down, only the scratchpad text is written: everything else is saved as it
-  changes, and an open draft (edit, alarm, settings, capture) is dropped without asking.
+- **What an update waits for** before it closes the app: an open edit or new alarm, changed settings, a capture being
+  selected or not saved nor copied, an open file dialog, a conversion under way or queued, a paste on its way, a
+  timer, Pomodoro or stopwatch that runs, and a scratchpad text that could not be written. What that close still
+  loses: a paused timer, Pomodoro or stopwatch, a copy made in the last instant, which the app has not read yet, and
+  what is typed in the other tools.
+- **When Windows signs out or shuts down** nothing waits and nothing is asked: the scratchpad text the autosave still
+  held is written, and that is all. Lost: every timer, Pomodoro and stopwatch, running or paused, a conversion under
+  way or queued, a copy the app has not read yet, open drafts (edit, new alarm, changed settings, capture not saved)
+  and what is typed in the other tools. The history, the alarms and the settings are already on disk, unless a write
+  had failed.
 - Clipboard listener: `AddClipboardFormatListener` on Windows (Linux is a stub today); planned:
   XFixes on X11 and data-control on Wayland.
 - Global hotkey (opening the clipboard): crate `global-hotkey`, default `win+alt+v`.

@@ -70,7 +70,7 @@ missing is in the [roadmap](ROADMAP.md).
 - **The converter** reads PNG, JPEG, WebP and JPEG XL. JPEG XL is a source only: there is no encoder in Rust with
   a licence we can ship, so it is never a target.
 - **Settings (including the global shortcuts and the list of excluded executables), the alarms, the scratchpad
-  text and the recent colours** live in `config.json`, next to the history.
+  text and the recent colours** live in `config.json`, next to the history and written the same way.
 - **`graphics.log`**, in the same folder, says how the last start drew the window: the graphics cards, their drivers
   and any graphics error. It is written over at each start and sent nowhere; attach it if the window does not open.
 

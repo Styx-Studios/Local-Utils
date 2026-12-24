@@ -524,8 +524,8 @@ impl UtilsApp {
     }
 
     /// Whether closing the app now would lose something the person started: an update waits for it, since the
-    /// close it asks for doesn't ask anything. Everything else is saved as it changes, except the scratchpad text
-    /// of the last second, which is written on the way out.
+    /// close it asks for doesn't ask anything. The scratchpad text of the last second is written on the way out. A
+    /// paused clock and a copy the frame has not read are lost, on purpose (`ROADMAP.md`, Decisions).
     fn holds_unsaved_work(&self) -> bool {
         self.clip_ui.is_editing()
             || self.options.has_unsaved(&self.cfg)

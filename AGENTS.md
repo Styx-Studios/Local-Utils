@@ -61,10 +61,17 @@ changing anything:** the rules below are the summary, not the whole.
   `eframe::run_native`: backends, second start, translated message when nothing opens, and `graphics.log` in the
   settings folder. The interface language is set there, before the window exists
 - `src/app.rs`, closing: the updater closes the app without asking, so it is drawn with
-  `show_if(ctx, !self.holds_unsaved_work())`. A new form, draft or running job that a close would lose goes into
+  `show_if(ctx, !self.holds_unsaved_work())`, through `update_step`, which the tests call with a card of their own.
+  A new form, draft or running job that a close would lose goes into
   `holds_unsaved_work`, with its line in the test of that function. `on_session_end` (Windows signing out or
   shutting down) writes the scratchpad text the autosave still holds; it opens no dialog, waits for no thread and
-  must not panic (release builds abort)
+  must not panic (release builds abort). The two Exits (tray, palette) write with `save_before_exit`. A note that
+  can't be written keeps the app open when an update asks for the close, not when the person does. What each close
+  still loses is in `ROADMAP.md`, Decisions
+- `config.json` and `history.json` are written with `prefs::write_replacing` (temporary file and rename), never in
+  place
+- `src/main.rs`, `single_instance` (Windows): tested as a function. No test runs the program without an argument: with
+  the guard broken it would open its window
 - `src/i18n.rs` (craft-i18n, `tr("English")`, language per thread), `src/prefs.rs` (config.json: language, theme, shortcuts,
   alarms, notes) and `src/theme.rs` (tokens + `craft_icons::ThemeMode`)
 - Suite shell = `src/app/shell.rs` + craft-icons + craft-palette + craft-desktop-theme
